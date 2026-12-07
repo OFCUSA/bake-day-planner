@@ -302,7 +302,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
 
   // ---------- defaults (used until recipes.json loads) ----------
   const DEFAULTS = {"version":1,"sample":false,"recipes":[
-    {"id":"semola","name":"Semola Sourdough","loafWeight":950,"notes":"From the sample batch: 350 g bread flour, 100 g fine semola, 150 g starter, 335 g water, 5 g diastatic malt, 10 g salt = one 950 g loaf.","ingredients":[{"name":"Bread flour","pct":77.7778,"type":"flour"},{"name":"Fine course semola","pct":22.2222,"type":"flour"},{"name":"Starter","pct":33.3333,"type":"other"},{"name":"Water","pct":74.4444,"type":"liquid"},{"name":"Diastatic malt","pct":1.1111,"type":"other"},{"name":"Salt","pct":2.2222,"type":"other"}]}
+    {"id":"semola","name":"Semola Sourdough","loafWeight":950,"notes":"From the sample batch: 350 g bread flour, 100 g fine semola, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt = one 950 g loaf.","ingredients":[{"name":"Bread flour","pct":77.7778,"type":"flour"},{"name":"Fine course semola","pct":22.2222,"type":"flour"},{"name":"Liquid Starter","pct":33.3333,"type":"other"},{"name":"Water","pct":74.4444,"type":"liquid"},{"name":"Diastatic malt","pct":1.1111,"type":"other"},{"name":"Salt","pct":2.2222,"type":"other"}]}
   ]};
 
   const G_PER_LB = 453.59237, G_PER_OZ = 28.349523125;
@@ -314,7 +314,6 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     { name: "Bread Flour",        type: "flour",  min: 50,  max: 100 },
     { name: "Fine Course Semola", type: "flour",  min: 10,  max: 50 },
     { name: "Water",              type: "liquid", min: 60,  max: 85 },
-    { name: "Starter",            type: "other",  min: 10,  max: 40 },
     { name: "Salt",               type: "other",  min: 1.8, max: 2.5 },
     { name: "Diastatic Malt",     type: "other",  min: 0.2, max: 1 },
     { name: "Fresh Yeast",        type: "other",  min: 0.5, max: 4 },
@@ -810,9 +809,12 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function valid(d) {
     return d && Array.isArray(d.recipes) && d.recipes.every((r) => r && typeof r.id === "string" && typeof r.name === "string" && num(r.loafWeight) > 0 && Array.isArray(r.ingredients));
   }
+  // Old ingredient names that were retired from the list, and what they became.
+  const RENAMED = { "starter": "Liquid Starter" };
+  const renameIngredient = (n) => RENAMED[String(n).trim().toLowerCase()] || n;
   function normalize(d) {
     return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, loafWeight: num(r.loafWeight), notes: String(r.notes || ""),
-      ingredients: r.ingredients.map((i) => ({ name: String(i.name || ""), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
+      ingredients: r.ingredients.map((i) => ({ name: renameIngredient(String(i.name || "")), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
   }
   // The site's recipes.json holds the bakery's recipes; this browser's own edits win over it.
   async function loadBakeryRecipes() {
