@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bake Day Planner</title>
+<meta name="description" content="Pick a recipe, loaf weight and number of loaves; get every ingredient weight in grams or pounds.">
+<meta name="theme-color" content="#A9690C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow production-ticket column; sticky header with tabs + unit switch; summary before detail. */
+:root {
+  --bg: #F1F2EE;
+  --surface: #FFFFFF;
+  --ink: #1B1E21;
+  --muted: #5D6369;
+  --line: #D9DCD5;
+  --accent: #A9690C;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #F5E6C8;
+  --warn: #A3431A;
+  --warn-soft: #FBE7DD;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131516; --surface: #1C1F21; --ink: #ECEAE4; --muted: #A2A7AB; --line: #2F3336;
+    --accent: #E3A541; --accent-ink: #1B1405; --accent-soft: #3A2C14; --warn: #F2916A; --warn-soft: #3A1F14;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131516; --surface: #1C1F21; --ink: #ECEAE4; --muted: #A2A7AB; --line: #2F3336;
+  --accent: #E3A541; --accent-ink: #1B1405; --accent-soft: #3A2C14; --warn: #F2916A; --warn-soft: #3A1F14;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.share { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.top-inner, main {
+  max-width: 760px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.top-inner { padding-block: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em; }
+.brand h1 span { color: var(--accent); }
+.tabs { display: flex; gap: 4px; }
+.tab {
+  border: 0; background: none; padding: 10px 14px 12px; cursor: pointer; color: var(--muted);
+  font-weight: 600; border-bottom: 3px solid transparent;
+}
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--bg); }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+main { padding-block: 20px 120px; display: flex; flex-direction: column; gap: 22px; }
+section.block { display: flex; flex-direction: column; gap: 12px; }
+.block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.block-head h2 { font-size: 1.15rem; font-weight: 600; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.hint { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.summary div { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.summary b { font-family: var(--mono); font-size: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
+
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.pname { min-width: 0; }
+.pname strong { display: block; font-weight: 600; }
+.pname small { color: var(--muted); font-size: 0.85rem; }
+.stepper { display: flex; align-items: center; gap: 0; flex: none; }
+.stepper button { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--bg); font-size: 1.3rem; cursor: pointer; }
+.stepper button:first-child { border-radius: 8px 0 0 8px; }
+.stepper button:last-child { border-radius: 0 8px 8px 0; }
+.stepper input { width: 62px; height: 44px; border: 1px solid var(--line); border-left: 0; border-right: 0; text-align: center; background: var(--surface); font-family: var(--mono); font-size: 1.05rem; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.pline { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.pline:first-child { border-top: 0; }
+.pl-top { display: flex; gap: 8px; align-items: center; }
+.pl-top select { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-weight: 600; }
+.pline .x { width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; color: var(--muted); font-size: 1.2rem; }
+.pl-bottom { display: flex; gap: 12px 20px; flex-wrap: wrap; align-items: flex-end; }
+.wfield { display: flex; flex-direction: column; gap: 4px; }
+.wfield label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.wbox { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); height: 44px; }
+.wbox input { width: 96px; height: 100%; border: 0; background: none; text-align: right; font-family: var(--mono); font-size: 1.05rem; padding: 0 6px; -moz-appearance: textfield; }
+.wbox input::-webkit-outer-spin-button, .wbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.wbox span { padding: 0 12px 0 2px; color: var(--muted); font-family: var(--mono); }
+.extra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
+.extra input { width: 70px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-family: var(--mono); text-align: right; }
+
+table.ing { width: 100%; border-collapse: collapse; }
+table.ing td, table.ing th { padding: 9px 14px; border-top: 1px solid var(--line); text-align: left; }
+table.ing tr:first-child td, table.ing tr:first-child th { border-top: 0; }
+table.ing td.w { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.ing th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+table.ing th.w { text-align: right; }
+.tag { display: inline-block; font-size: 0.7rem; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.tag.flour { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
+
+details.rb { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+details.rb + details.rb { margin-top: 8px; }
+details.rb summary { padding: 12px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; font-weight: 600; list-style: none; }
+details.rb summary::-webkit-details-marker { display: none; }
+details.rb summary::after { content: "▾"; color: var(--muted); }
+details.rb[open] summary::after { content: "▴"; }
+details.rb summary span { min-width: 0; }
+details.rb .sub { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 0.85rem; white-space: nowrap; }
+details.rb table { border-top: 1px solid var(--line); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; min-height: 44px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.ghost { background: none; }
+.btn.danger { color: var(--warn); }
+.btn.danger.armed { background: var(--warn); color: var(--surface); border-color: var(--warn); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.notice { padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); font-size: 0.92rem; }
+.notice.warn { background: var(--warn-soft); color: var(--ink); }
+
+/* Recipes */
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.rcard + .rcard { margin-top: 10px; }
+.rcard-head { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rcard-head h3 { font-size: 1.05rem; font-weight: 600; font-family: var(--body); }
+.rcard-head small { color: var(--muted); display: block; font-size: 0.85rem; }
+.rnotes { padding: 0 14px 12px; color: var(--muted); font-size: 0.9rem; margin: 0; }
+.rcard table { border-top: 1px solid var(--line); }
+
+.editor { padding: 14px; display: flex; flex-direction: column; gap: 14px; border-top: 3px solid var(--accent); border-radius: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label, .lbl { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.field input, .field textarea, .irow input, .irow select {
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; background: var(--bg); min-width: 0; width: 100%;
+}
+.field input[readonly] { background: var(--surface); border-style: dashed; }
+.field textarea { min-height: 60px; resize: vertical; }
+.fgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.irows { display: flex; flex-direction: column; gap: 8px; }
+.irow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; align-items: center; }
+.irow input.v { font-family: var(--mono); text-align: right; }
+.irow .x { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+.ihead { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; }
+.ihead span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.ihead span.r { text-align: right; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.9rem; }
+.checks b { font-family: var(--mono); font-weight: 500; }
+.checks .bad { color: var(--warn); }
+.batch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.92rem; }
+.batch input { width: 70px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-family: var(--mono); text-align: right; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 7;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 0.92rem;
+  max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+}
+textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); font-size: 0.85rem; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--surface); }
+
+@media (max-width: 480px) {
+  .irow, .ihead { grid-template-columns: minmax(0, 1fr) 78px 40px; }
+  .irow select, .ihead .t { grid-column: 1 / 2; }
+  .irow select { grid-row: 2; }
+  .irow { padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+  .ihead .t { display: none; }
+  .fgrid { grid-template-columns: minmax(0, 1fr); }
+  .summary b { font-size: 1.05rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: rise 0.2s ease-out; }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <h1>Bake Day <span>Planner</span></h1>
+      <div class="seg" role="group" aria-label="Weight unit">
+        <button type="button" id="unit-g" data-unit="g" aria-pressed="true">Grams</button>
+        <button type="button" id="unit-lb" data-unit="lb" aria-pressed="false">Pounds</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-plan" data-view="plan" aria-selected="true">Production</button>
+      <button class="tab" role="tab" id="tab-recipes" data-view="recipes" aria-selected="false">Recipes</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div id="view-plan">
+    <section class="block">
+      <div class="summary" id="summary"></div>
+    </section>
+    <section class="block" style="margin-top:22px">
+      <div class="block-head">
+        <h2>What to bake</h2>
+        <button class="btn ghost" type="button" id="reset-counts">Set all to 0</button>
+      </div>
+      <div class="list" id="plan-list"></div>
+      <div class="actions"><button class="btn" type="button" id="add-line">+ Add bake</button></div>
+      <div class="extra">
+        <label for="extra-pct">Extra dough for scaling and bench loss</label>
+        <span style="white-space:nowrap"><input type="number" id="extra-pct" inputmode="decimal" min="0" max="20" step="0.5" value="2"> %</span>
+      </div>
+    </section>
+    <section class="block" style="margin-top:22px">
+      <div class="block-head">
+        <h2>All ingredients needed</h2>
+        <button class="btn" type="button" id="copy-list">Copy list</button>
+      </div>
+      <div class="list"><table class="ing" id="totals"></table></div>
+      <textarea class="copybox" id="copybox" readonly hidden aria-label="Production list to copy"></textarea>
+    </section>
+    <section class="block" style="margin-top:22px">
+      <div class="block-head"><h2>By recipe</h2><span class="hint">Weights for each mix</span></div>
+      <div id="by-recipe"></div>
+    </section>
+  </div>
+
+  <div id="view-recipes" hidden>
+    <section class="block">
+      <div id="recipe-notice"></div>
+      <div id="recipe-list"></div>
+      <div class="actions" id="recipe-actions">
+        <button class="btn" type="button" id="add-recipe">+ Add recipe</button>
+      </div>
+    </section>
+    <section class="block share" id="share-block">
+      <h2>Move or share recipes</h2>
+      <p class="hint">Recipes are saved in this browser. To use them on another phone or computer, or to send them to a client, export them here and import the file there.</p>
+      <div class="actions">
+        <button class="btn" type="button" id="export-recipes">Export recipes</button>
+        <button class="btn" type="button" id="import-recipes">Import recipes</button>
+        <button class="btn danger" type="button" id="reset-recipes">Reset to bakery recipes</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- defaults (used until recipes.json loads) ----------
+  const DEFAULTS = {"version":1,"sample":false,"recipes":[
+    {"id":"semola","name":"Semola Sourdough","loafWeight":950,"notes":"From the sample batch: 350 g bread flour, 100 g fine semola, 150 g starter, 335 g water, 5 g diastatic malt, 10 g salt = one 950 g loaf.","ingredients":[{"name":"Bread flour","pct":77.7778,"type":"flour"},{"name":"Fine course semola","pct":22.2222,"type":"flour"},{"name":"Starter","pct":33.3333,"type":"other"},{"name":"Water","pct":74.4444,"type":"liquid"},{"name":"Diastatic malt","pct":1.1111,"type":"other"},{"name":"Salt","pct":2.2222,"type":"other"}]}
+  ]};
+
+  const G_PER_LB = 453.59237, G_PER_OZ = 28.349523125;
+
+  // ---------- small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const num = (v) => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
+  function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function load(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }
+  const fmtInt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const fmt1 = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fmt2 = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtPct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+  // ---------- state ----------
+  let data = clone(DEFAULTS);
+  let unit = load("bdp.unit", "g") === "lb" ? "lb" : "g";
+  // production lines: recipe + loaf weight (grams) + number of loaves
+  let lines = load("bdp.lines", null);
+  if (!Array.isArray(lines)) lines = [{ id: "l1", recipeId: "semola", weight: 950, count: 10 }];
+  lines = lines.filter((l) => l && typeof l.recipeId === "string").map((l, k) => ({ id: String(l.id || "l" + k), recipeId: l.recipeId, weight: num(l.weight), count: Math.max(0, Math.floor(num(l.count))) }));
+  const saveLines = () => store("bdp.lines", lines);
+  const recipeOf = (l) => data.recipes.find((r) => r.id === l.recipeId);
+  const liveLines = () => lines.filter((l) => recipeOf(l));
+  let extraPct = num(load("bdp.extra", 2));
+  let view = location.hash === "#recipes" ? "recipes" : "plan";
+  const canEdit = true;
+  let bakery = clone(DEFAULTS); // recipes shipped with the site (recipes.json), used until this browser has its own
+  let customized = false;       // true once recipes were edited or imported in this browser
+  let resetArmed = false;
+  let editing = null; // { id, isNew, draft }
+  let deleteArmed = false;
+
+  // ---------- units ----------
+  function fmtW(g) {
+    if (!(g > 0)) return unit === "lb" ? "0 lb" : "0 g";
+    if (unit === "g") return (g < 10 ? fmt1.format(g) : fmtInt.format(Math.round(g))) + " g";
+    if (g >= G_PER_LB) return fmt2.format(g / G_PER_LB) + " lb";
+    const oz = g / G_PER_OZ;
+    return (oz < 1 ? fmt2.format(oz) : fmt1.format(oz)) + " oz";
+  }
+  function fmtBig(g) { // summary tiles
+    if (unit === "g") return g >= 1000 ? fmt2.format(g / 1000) + " kg" : fmtInt.format(Math.round(g)) + " g";
+    return fmt2.format(g / G_PER_LB) + " lb";
+  }
+  const toEntry = (g, u) => u === "lb" ? g / G_PER_LB : u === "oz" ? g / G_PER_OZ : g;
+  const fromEntry = (v, u) => u === "lb" ? v * G_PER_LB : u === "oz" ? v * G_PER_OZ : v;
+  const round = (v, d) => { const f = Math.pow(10, d); return Math.round(v * f) / f; };
+
+  // ---------- baker's math ----------
+  const totalPct = (r) => r.ingredients.reduce((s, i) => s + num(i.pct), 0);
+  const flourPct = (r) => r.ingredients.filter((i) => i.type === "flour").reduce((s, i) => s + num(i.pct), 0);
+  const hydration = (r) => { const f = flourPct(r); return f ? r.ingredients.filter((i) => i.type === "liquid").reduce((s, i) => s + num(i.pct), 0) * 100 / f : 0; };
+  function calcRecipe(r, loaves, extra, weight) {
+    const w = weight == null ? r.loafWeight : weight;
+    const tp = totalPct(r);
+    if (!tp || !(loaves > 0) || !(w > 0)) return { dough: 0, flour: 0, items: [] };
+    const dough = loaves * w * (1 + extra / 100);
+    const flour = dough * 100 / tp; // total flour = 100%
+    return { dough, flour, items: r.ingredients.map((i) => ({ name: i.name, type: i.type, grams: flour * num(i.pct) / 100 })) };
+  }
+  function aggregate() {
+    const map = new Map();
+    let loaves = 0, dough = 0, flour = 0;
+    for (const l of liveLines()) {
+      const r = recipeOf(l), n = l.count;
+      if (!n || !(l.weight > 0)) continue;
+      const c = calcRecipe(r, n, extraPct, l.weight);
+      loaves += n; dough += c.dough;
+      for (const it of c.items) {
+        const key = it.name.trim().toLowerCase();
+        const cur = map.get(key) || { name: it.name.trim(), type: it.type, grams: 0 };
+        cur.grams += it.grams;
+        if (it.type === "flour") cur.type = "flour";
+        map.set(key, cur);
+        if (it.type === "flour") flour += it.grams;
+      }
+    }
+    const order = { flour: 0, liquid: 1, other: 2 };
+    const items = [...map.values()].sort((a, b) => (order[a.type] - order[b.type]) || (b.grams - a.grams));
+    return { loaves, dough, flour, items };
+  }
+
+  // ---------- render: production ----------
+  function recipeMeta(r) {
+    return "Default loaf " + fmtW(r.loafWeight) + " · " + fmtInt.format(Math.round(hydration(r))) + "% hydration";
+  }
+  const weightEntry = (g) => unit === "lb" ? round(g / G_PER_LB, 3) : Math.round(g);
+  function renderPlanList() {
+    if (!data.recipes.length) { $("plan-list").innerHTML = `<div class="prow"><span class="hint">No recipes yet. Add one in the Recipes tab.</span></div>`; return; }
+    const ls = liveLines();
+    $("plan-list").innerHTML = ls.length ? ls.map((l, k) => {
+      const r = recipeOf(l);
+      return `<div class="pline">
+        <div class="pl-top">
+          <select id="line-${esc(l.id)}-recipe" data-line="${esc(l.id)}" data-f="recipe" aria-label="Recipe for line ${k + 1}">
+            ${data.recipes.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}
+          </select>
+          <button class="x" type="button" data-del-line="${esc(l.id)}" aria-label="Remove line ${k + 1}">×</button>
+        </div>
+        <div class="pl-bottom">
+          <div class="wfield">
+            <label for="line-${esc(l.id)}-weight">Loaf weight</label>
+            <div class="wbox"><input type="number" inputmode="decimal" min="0" step="any" id="line-${esc(l.id)}-weight" data-line="${esc(l.id)}" data-f="weight" value="${weightEntry(l.weight)}"><span>${unit}</span></div>
+          </div>
+          <div class="wfield">
+            <label for="line-${esc(l.id)}-count">Loaves</label>
+            <div class="stepper">
+              <button type="button" data-step="-1" data-line="${esc(l.id)}" aria-label="One fewer loaf">−</button>
+              <input type="number" inputmode="numeric" min="0" step="1" id="line-${esc(l.id)}-count" data-line="${esc(l.id)}" data-f="count" value="${l.count}">
+              <button type="button" data-step="1" data-line="${esc(l.id)}" aria-label="One more loaf">+</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join("") : `<div class="prow"><span class="hint">Nothing planned. Tap “Add bake” to choose a recipe, loaf weight and number of loaves.</span></div>`;
+  }
+  function typeTag(t) { return t === "flour" ? '<span class="tag flour">flour</span>' : t === "liquid" ? '<span class="tag">liquid</span>' : ""; }
+  function renderResults() {
+    const a = aggregate();
+    $("summary").innerHTML =
+      `<div><span class="eyebrow">Loaves</span><b>${fmtInt.format(a.loaves)}</b></div>
+       <div><span class="eyebrow">Total dough</span><b>${fmtBig(a.dough)}</b></div>
+       <div><span class="eyebrow">Total flour</span><b>${fmtBig(a.flour)}</b></div>`;
+    $("totals").innerHTML = a.items.length
+      ? `<tr><th>Ingredient</th><th class="w">Weight</th></tr>` + a.items.map((i) => `<tr><td>${esc(i.name)}${typeTag(i.type)}</td><td class="w">${fmtW(i.grams)}</td></tr>`).join("")
+      : `<tr><td class="hint">Set how many loaves to bake and the weights appear here.</td></tr>`;
+    const open = new Set([...document.querySelectorAll("#by-recipe details[open]")].map((d) => d.dataset.id));
+    $("by-recipe").innerHTML = liveLines().map((l) => {
+      const r = recipeOf(l), n = l.count;
+      if (!n || !(l.weight > 0)) return "";
+      const c = calcRecipe(r, n, extraPct, l.weight);
+      return `<details class="rb" data-id="${esc(l.id)}"${open.has(l.id) ? " open" : ""}>
+        <summary><span>${esc(r.name)} · ${n} × ${fmtW(l.weight)}</span><span class="sub">${fmtW(c.dough)} dough</span></summary>
+        <table class="ing">${c.items.map((i) => `<tr><td>${esc(i.name)}${typeTag(i.type)}</td><td class="w">${fmtW(i.grams)}</td></tr>`).join("")}</table>
+      </details>`;
+    }).join("") || `<p class="hint">Nothing planned yet.</p>`;
+    $("copybox").hidden = true;
+  }
+  function listText() {
+    const a = aggregate();
+    const day = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const out = ["Bake plan – " + day, ""];
+    const active = liveLines().filter((l) => l.count && l.weight > 0);
+    for (const l of active) out.push(`${recipeOf(l).name}: ${l.count} × ${fmtW(l.weight)}`);
+    out.push("", `Ingredients (includes ${fmtPct.format(extraPct)}% extra):`);
+    for (const i of a.items) out.push(`${i.name}: ${fmtW(i.grams)}`);
+    out.push("", `Total dough: ${fmtBig(a.dough)}`);
+    for (const l of active) {
+      const r = recipeOf(l);
+      const c = calcRecipe(r, l.count, extraPct, l.weight);
+      out.push("", `— ${r.name} · ${l.count} × ${fmtW(l.weight)} —`);
+      for (const i of c.items) out.push(`${i.name}: ${fmtW(i.grams)}`);
+    }
+    return out.join("\n");
+  }
+
+  // ---------- render: recipes ----------
+  function formulaTable(r) {
+    const per = calcRecipe(r, 1, 0);
+    return `<table class="ing"><tr><th>Ingredient</th><th class="w">Baker's %</th><th class="w">Per loaf</th></tr>` +
+      r.ingredients.map((i, k) => `<tr><td>${esc(i.name)}${typeTag(i.type)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtW(per.items[k] ? per.items[k].grams : 0)}</td></tr>`).join("") +
+      `</table>`;
+  }
+  function renderRecipes() {
+    const notice = [];
+    if (customized) notice.push(`<p class="hint">You've changed these recipes in this browser. Changes save automatically when you tap Done.</p>`);
+    $("recipe-notice").innerHTML = notice.join("");
+    $("recipe-actions").hidden = !!editing;
+    $("share-block").hidden = !!editing;
+    const rb = $("reset-recipes");
+    rb.hidden = !customized;
+    rb.classList.toggle("armed", resetArmed);
+    rb.textContent = resetArmed ? "Tap again to reset" : "Reset to bakery recipes";
+    const cards = data.recipes.map((r) => {
+      if (editing && editing.id === r.id) return `<div class="rcard">${editorHTML()}</div>`;
+      return `<div class="rcard">
+        <div class="rcard-head"><div><h3>${esc(r.name)}</h3><small>${esc(recipeMeta(r))}</small></div>
+        ${canEdit && !editing ? `<button class="btn" type="button" data-edit="${esc(r.id)}">Edit</button>` : ""}</div>
+        ${r.notes ? `<p class="rnotes">${esc(r.notes)}</p>` : ""}
+        ${formulaTable(r)}</div>`;
+    });
+    if (editing && editing.isNew) cards.push(`<div class="rcard">${editorHTML()}</div>`);
+    $("recipe-list").innerHTML = cards.join("") || `<p class="hint">No recipes yet.</p>`;
+    if (editing) updateChecks();
+  }
+
+  // ---------- recipe editor ----------
+  function startEdit(id) {
+    const r = id ? data.recipes.find((x) => x.id === id) : null;
+    const draft = r ? clone(r) : { id: "r" + Date.now().toString(36), name: "", loafWeight: 800, notes: "", ingredients: [
+      { name: "Bread flour", pct: 100, type: "flour" }, { name: "Water", pct: 70, type: "liquid" }, { name: "Salt", pct: 2, type: "other" }, { name: "Instant yeast", pct: 1, type: "other" }] };
+    draft.mode = "pct";
+    draft.batchLoaves = 1;
+    draft.entryUnit = unit === "lb" ? "lb" : "g";
+    editing = { id: draft.id, isNew: !r, draft };
+    deleteArmed = false;
+    renderRecipes();
+    const nameInput = $("ed-name"); if (nameInput && !r) nameInput.focus();
+  }
+  function fillWeights(d) { // from % + loaf weight → weights for the batch
+    const per = calcRecipe(d, Math.max(1, d.batchLoaves), 0);
+    d.ingredients.forEach((i, k) => { i.w = round(toEntry(per.items[k] ? per.items[k].grams : 0, d.entryUnit), d.entryUnit === "g" ? 1 : 3); });
+  }
+  function weightsToPct(d) { // from weights → % + loaf weight
+    const gs = d.ingredients.map((i) => fromEntry(num(i.w), d.entryUnit));
+    const flourG = d.ingredients.reduce((s, i, k) => s + (i.type === "flour" ? gs[k] : 0), 0);
+    const total = gs.reduce((s, g) => s + g, 0);
+    d.ingredients.forEach((i, k) => { i.pct = flourG ? round(gs[k] * 100 / flourG, 2) : 0; });
+    d.loafWeight = round(total / Math.max(1, d.batchLoaves), 1);
+  }
+  function loafEntryUnit() { return unit === "lb" ? "lb" : "g"; }
+  function editorHTML() {
+    const d = editing.draft;
+    const lu = loafEntryUnit();
+    const loafVal = round(toEntry(d.loafWeight, lu), lu === "g" ? 0 : 3);
+    const vLabel = d.mode === "pct" ? "Baker's %" : "Weight (" + d.entryUnit + ")";
+    return `<div class="editor">
+      <div class="fgrid">
+        <div class="field"><label for="ed-name">Recipe name</label><input id="ed-name" data-f="name" value="${esc(d.name)}" placeholder="e.g. Seeded Rye"></div>
+        <div class="field"><label for="ed-loaf">Dough per loaf (${lu})</label><input id="ed-loaf" data-f="loaf" type="number" inputmode="decimal" min="0" step="any" value="${loafVal}"${d.mode === "w" ? " readonly" : ""}></div>
+      </div>
+      <div class="field"><span class="lbl">Enter the formula as</span>
+        <div class="actions">
+          <div class="seg" role="group" aria-label="Formula entry">
+            <button type="button" id="ed-mode-pct" data-mode="pct" aria-pressed="${d.mode === "pct"}">Baker's %</button>
+            <button type="button" id="ed-mode-w" data-mode="w" aria-pressed="${d.mode === "w"}">Weights from a batch</button>
+          </div>
+          ${d.mode === "w" ? `<div class="seg" role="group" aria-label="Weight unit for entry">
+            ${["g", "lb", "oz"].map((u) => `<button type="button" id="ed-eu-${u}" data-eu="${u}" aria-pressed="${d.entryUnit === u}">${u}</button>`).join("")}</div>` : ""}
+        </div>
+      </div>
+      ${d.mode === "w" ? `<div class="batch"><label for="ed-batch">This batch makes</label><input id="ed-batch" data-f="batch" type="number" inputmode="numeric" min="1" step="1" value="${d.batchLoaves}"> loaves</div>` : ""}
+      <div class="irows">
+        <div class="ihead"><span>Ingredient</span><span class="r">${esc(vLabel)}</span><span class="t">Type</span><span></span></div>
+        ${d.ingredients.map((i, k) => `<div class="irow">
+          <input id="ed-i${k}-name" data-k="${k}" data-f="iname" value="${esc(i.name)}" aria-label="Ingredient ${k + 1} name" placeholder="Ingredient">
+          <input class="v" id="ed-i${k}-v" data-k="${k}" data-f="ival" type="number" inputmode="decimal" min="0" step="any" value="${d.mode === "pct" ? num(i.pct) : num(i.w)}" aria-label="${esc(vLabel)} for ingredient ${k + 1}">
+          <select id="ed-i${k}-type" data-k="${k}" data-f="itype" aria-label="Type of ingredient ${k + 1}">
+            <option value="flour"${i.type === "flour" ? " selected" : ""}>Flour</option>
+            <option value="liquid"${i.type === "liquid" ? " selected" : ""}>Liquid</option>
+            <option value="other"${i.type === "other" ? " selected" : ""}>Other</option>
+          </select>
+          <button class="x" type="button" data-remove="${k}" aria-label="Remove ingredient ${k + 1}">×</button>
+        </div>`).join("")}
+        <div><button class="btn ghost" type="button" id="ed-add-ing">+ Ingredient</button></div>
+      </div>
+      <div class="checks" id="ed-checks"></div>
+      <div class="field"><label for="ed-notes">Notes</label><textarea id="ed-notes" data-f="notes" placeholder="Method, timings, levain build…">${esc(d.notes || "")}</textarea></div>
+      <p class="hint" id="ed-error" hidden></p>
+      <div class="actions">
+        <button class="btn primary" type="button" id="ed-done">Done</button>
+        <button class="btn" type="button" id="ed-cancel">Cancel</button>
+        ${editing.isNew ? "" : `<button class="btn danger${deleteArmed ? " armed" : ""}" type="button" id="ed-delete">${deleteArmed ? "Tap again to delete" : "Delete recipe"}</button>`}
+      </div>
+    </div>`;
+  }
+  function updateChecks() {
+    const el = $("ed-checks"); if (!el) return;
+    const d = editing.draft;
+    const fp = flourPct(d);
+    const flourOk = Math.abs(fp - 100) < 0.05;
+    const lu = loafEntryUnit();
+    el.innerHTML =
+      `<span class="${flourOk ? "" : "bad"}">Flours: <b>${fmtPct.format(fp)}%</b>${flourOk ? "" : " (should be 100%)"}</span>` +
+      `<span>Hydration: <b>${fmtInt.format(Math.round(hydration(d)))}%</b></span>` +
+      `<span>Formula total: <b>${fmtPct.format(totalPct(d))}%</b></span>` +
+      (d.mode === "w" ? `<span>Dough per loaf: <b>${fmtW(d.loafWeight)}</b></span>` : "");
+    if (d.mode === "w") { const lf = $("ed-loaf"); if (lf) lf.value = round(toEntry(d.loafWeight, lu), lu === "g" ? 0 : 3); }
+  }
+  function onEditorInput(e) {
+    const t = e.target, f = t.dataset.f; if (!f || !editing) return;
+    const d = editing.draft, k = num(t.dataset.k);
+    if (f === "name") d.name = t.value;
+    else if (f === "notes") d.notes = t.value;
+    else if (f === "loaf") d.loafWeight = fromEntry(num(t.value), loafEntryUnit());
+    else if (f === "batch") { d.batchLoaves = Math.max(1, Math.floor(num(t.value)) || 1); weightsToPct(d); }
+    else if (f === "iname") d.ingredients[k].name = t.value;
+    else if (f === "itype") { d.ingredients[k].type = t.value; if (d.mode === "w") weightsToPct(d); }
+    else if (f === "ival") { if (d.mode === "pct") d.ingredients[k].pct = num(t.value); else { d.ingredients[k].w = num(t.value); weightsToPct(d); } }
+    updateChecks();
+  }
+  function finishEdit() {
+    const d = editing.draft;
+    const err = $("ed-error");
+    d.ingredients = d.ingredients.filter((i) => i.name.trim() !== "");
+    let msg = "";
+    if (!d.name.trim()) msg = "Give the recipe a name.";
+    else if (!(d.loafWeight > 0)) msg = "Enter the dough weight per loaf.";
+    else if (!(flourPct(d) > 0)) msg = "Mark at least one ingredient as Flour, with an amount above zero.";
+    if (msg) { err.textContent = msg; err.hidden = false; err.style.color = "var(--warn)"; return; }
+    const out = { id: d.id, name: d.name.trim(), loafWeight: round(d.loafWeight, 1), notes: (d.notes || "").trim(),
+      ingredients: d.ingredients.map((i) => ({ name: i.name.trim(), pct: round(num(i.pct), 2), type: i.type })) };
+    const idx = data.recipes.findIndex((r) => r.id === d.id);
+    if (idx >= 0) data.recipes[idx] = out; else data.recipes.push(out);
+    editing = null;
+    persistRecipes();
+    renderAll();
+    toast("Recipe saved in this browser.");
+  }
+  function persistRecipes() { customized = true; resetArmed = false; store("bdp.recipes", data); }
+
+  // ---------- render all ----------
+  function renderAll() {
+    $("view-plan").hidden = view !== "plan";
+    $("view-recipes").hidden = view !== "recipes";
+    $("tab-plan").setAttribute("aria-selected", view === "plan");
+    $("tab-recipes").setAttribute("aria-selected", view === "recipes");
+    $("unit-g").setAttribute("aria-pressed", unit === "g");
+    $("unit-lb").setAttribute("aria-pressed", unit === "lb");
+    $("extra-pct").value = extraPct;
+    renderPlanList();
+    renderResults();
+    renderRecipes();
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+  }
+
+  // ---------- events ----------
+  document.querySelector(".tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]"); if (!b) return;
+    view = b.dataset.view; history.replaceState(null, "", "#" + view); renderAll();
+  });
+  window.addEventListener("hashchange", () => { view = location.hash === "#recipes" ? "recipes" : "plan"; renderAll(); });
+  document.querySelector(".brand .seg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-unit]"); if (!b) return;
+    unit = b.dataset.unit; store("bdp.unit", unit);
+    if (editing) editing.draft.entryUnit = editing.draft.mode === "w" ? editing.draft.entryUnit : (unit === "lb" ? "lb" : "g");
+    renderAll();
+  });
+  const lineById = (id) => lines.find((l) => l.id === id);
+  $("plan-list").addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del-line]");
+    if (del) { lines = lines.filter((l) => l.id !== del.dataset.delLine); saveLines(); renderPlanList(); renderResults(); return; }
+    const b = e.target.closest("[data-step]"); if (!b) return;
+    const l = lineById(b.dataset.line); if (!l) return;
+    l.count = Math.max(0, l.count + num(b.dataset.step));
+    const inp = $("line-" + l.id + "-count"); if (inp) inp.value = l.count;
+    saveLines(); renderResults();
+  });
+  function onLineInput(e) {
+    const t = e.target, l = lineById(t.dataset.line); if (!l) return;
+    if (t.dataset.f === "count") l.count = Math.max(0, Math.floor(num(t.value)));
+    else if (t.dataset.f === "weight") l.weight = unit === "lb" ? num(t.value) * G_PER_LB : num(t.value);
+    else if (t.dataset.f === "recipe") {
+      if (t.value === l.recipeId) return;
+      l.recipeId = t.value;
+      const r = recipeOf(l); if (r) l.weight = r.loafWeight;
+      saveLines(); renderPlanList(); renderResults(); return;
+    }
+    saveLines(); renderResults();
+  }
+  $("plan-list").addEventListener("input", onLineInput);
+  $("plan-list").addEventListener("change", (e) => { if (e.target.dataset.f === "recipe") onLineInput(e); });
+  $("add-line").addEventListener("click", () => {
+    const r = data.recipes[0]; if (!r) { view = "recipes"; renderAll(); return; }
+    const l = { id: "l" + Date.now().toString(36), recipeId: r.id, weight: r.loafWeight, count: 1 };
+    lines.push(l); saveLines(); renderPlanList(); renderResults();
+    const sel = $("line-" + l.id + "-recipe"); if (sel) sel.focus();
+  });
+  $("extra-pct").addEventListener("input", (e) => {
+    extraPct = Math.min(50, Math.max(0, num(e.target.value)));
+    store("bdp.extra", extraPct); renderResults();
+  });
+  $("reset-counts").addEventListener("click", () => {
+    lines.forEach((l) => { l.count = 0; });
+    saveLines(); renderPlanList(); renderResults();
+  });
+  $("copy-list").addEventListener("click", () => {
+    const text = listText();
+    const box = $("copybox");
+    const fallback = () => { box.value = text; box.hidden = false; box.focus(); box.select(); toast("Select all and copy the list below."); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast("List copied. Paste it into a message or note."), fallback);
+      } else fallback();
+    } catch (err) { fallback(); }
+  });
+
+  const rl = $("recipe-list");
+  rl.addEventListener("input", onEditorInput);
+  rl.addEventListener("change", (e) => { if (e.target.dataset.f === "itype") onEditorInput(e); });
+  rl.addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.edit) return startEdit(t.dataset.edit);
+    if (!editing) return;
+    const d = editing.draft;
+    if (t.dataset.mode) {
+      if (t.dataset.mode !== d.mode) { d.mode = t.dataset.mode; if (d.mode === "w") fillWeights(d); }
+      return renderRecipes();
+    }
+    if (t.dataset.eu) { d.entryUnit = t.dataset.eu; fillWeights(d); return renderRecipes(); }
+    if (t.dataset.remove != null) {
+      d.ingredients.splice(num(t.dataset.remove), 1);
+      if (d.mode === "w") weightsToPct(d);
+      return renderRecipes();
+    }
+    if (t.id === "ed-add-ing") {
+      d.ingredients.push({ name: "", pct: 0, w: 0, type: "other" });
+      renderRecipes();
+      const ni = $("ed-i" + (d.ingredients.length - 1) + "-name"); if (ni) ni.focus();
+      return;
+    }
+    if (t.id === "ed-done") return finishEdit();
+    if (t.id === "ed-cancel") { editing = null; return renderRecipes(); }
+    if (t.id === "ed-delete") {
+      if (!deleteArmed) { deleteArmed = true; return renderRecipes(); }
+      data.recipes = data.recipes.filter((r) => r.id !== editing.id);
+      lines = lines.filter((l) => l.recipeId !== editing.id); saveLines();
+      editing = null; deleteArmed = false;
+      persistRecipes();
+      renderAll();
+      return toast("Recipe deleted.");
+    }
+  });
+  $("add-recipe").addEventListener("click", () => startEdit(null));
+  $("export-recipes").addEventListener("click", () => {
+    const out = clone(data); out.sample = false;
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "recipes.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("Saved recipes.json to your downloads.");
+  });
+  $("import-recipes").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      if (!valid(d)) throw new Error("bad");
+      data = normalize(d); persistRecipes(); renderAll();
+      toast(`Imported ${data.recipes.length} recipe${data.recipes.length === 1 ? "" : "s"}.`);
+    } catch (err) { toast("That file isn't a recipes export. Choose a recipes.json file exported from this app."); }
+  });
+  $("reset-recipes").addEventListener("click", () => {
+    if (!resetArmed) { resetArmed = true; return renderRecipes(); }
+    resetArmed = false; customized = false;
+    try { localStorage.removeItem("bdp.recipes"); } catch (e) {}
+    data = clone(bakery); renderAll(); toast("Recipes reset to the bakery's versions.");
+  });
+
+  // ---------- data loading ----------
+  function valid(d) {
+    return d && Array.isArray(d.recipes) && d.recipes.every((r) => r && typeof r.id === "string" && typeof r.name === "string" && num(r.loafWeight) > 0 && Array.isArray(r.ingredients));
+  }
+  function normalize(d) {
+    return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, loafWeight: num(r.loafWeight), notes: String(r.notes || ""),
+      ingredients: r.ingredients.map((i) => ({ name: String(i.name || ""), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
+  }
+  // The site's recipes.json holds the bakery's recipes; this browser's own edits win over it.
+  async function loadBakeryRecipes() {
+    if (!/^https?:$/.test(location.protocol)) return; // opened as a file: use the built-in recipes
+    try {
+      const res = await fetch("recipes.json", { cache: "no-cache" });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!valid(d)) return;
+      bakery = normalize(d);
+      if (!customized) { data = clone(bakery); if (!editing) renderAll(); }
+    } catch (e) { /* offline or missing: keep what we have */ }
+  }
+
+  const local = load("bdp.recipes", null);
+  if (valid(local)) { data = normalize(local); customized = true; }
+  renderAll();
+  loadBakeryRecipes();
+
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
