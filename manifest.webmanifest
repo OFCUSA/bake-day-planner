@@ -1,6 +1,6 @@
 {
-  "name": "Bake Day Planner",
-  "short_name": "Bake Day",
+  "name": "PANARTE Bake Day Planner",
+  "short_name": "PANARTE",
   "description": "Pick a recipe, loaf weight and number of loaves; get every ingredient weight in grams or pounds.",
   "start_url": "./",
   "scope": "./",
