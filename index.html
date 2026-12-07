@@ -186,6 +186,10 @@ details.rb table { border-top: 1px solid var(--line); }
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; align-items: center; }
 .irow input.v { font-family: var(--mono); text-align: right; }
 .irow .x { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+.tscroll { overflow-x: auto; }
+table.ing tr.tot td { font-weight: 600; border-top: 2px solid var(--line); }
+.pctnote { background: var(--accent-soft); color: var(--ink); padding: 10px 14px; border-radius: 8px; margin: 0; }
+@media (max-width: 480px) { table.ing td, table.ing th { padding: 8px 10px; } }
 .irange { grid-column: 1 / -1; font-size: 0.8rem; color: var(--muted); margin-top: -2px; }
 .irange.bad { color: var(--warn); font-weight: 600; }
 .tag.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
@@ -322,6 +326,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     { name: "Liquid Starter",     type: "other",  min: 10,  max: 40 },
     { name: "Stiff Starter",      type: "other",  min: 10,  max: 30 },
   ];
+  const PCT_NOTE = `<p class="hint pctnote"><b>How the percentages work:</b> recipes use <b>baker's percentages</b>. Each ingredient is a % of the <b>total flour</b> weight (all flours together = 100%), not of the total dough weight. The <b>% dough</b> column shows each ingredient's share of the whole dough, for reference. Allowed min/max ranges are % of flour.</p>`;
   const guideFor = (name) => INGREDIENT_GUIDE.find((g) => g.name.toLowerCase() === String(name || "").trim().toLowerCase());
   function rangeNote(name, pct) {
     const g = guideFor(name); if (!g) return null;
@@ -498,14 +503,15 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
 
   // ---------- render: recipes ----------
   function formulaTable(r) {
-    const per = calcRecipe(r, 1, 0);
-    return `<table class="ing"><tr><th>Ingredient</th><th class="w">Baker's %</th><th class="w">Per loaf</th></tr>` +
-      r.ingredients.map((i, k) => `<tr><td>${esc(i.name)}${typeTag(i.type)}${rangeTag(i)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtW(per.items[k] ? per.items[k].grams : 0)}</td></tr>`).join("") +
-      `</table>`;
+    const per = calcRecipe(r, 1, 0), tp = totalPct(r);
+    return `<div class="tscroll"><table class="ing"><tr><th>Ingredient</th><th class="w">% flour</th><th class="w">% dough</th><th class="w">Per loaf</th></tr>` +
+      r.ingredients.map((i, k) => `<tr><td>${esc(i.name)}${typeTag(i.type)}${rangeTag(i)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtPct.format(tp ? num(i.pct) * 100 / tp : 0)}%</td><td class="w">${fmtW(per.items[k] ? per.items[k].grams : 0)}</td></tr>`).join("") +
+      `<tr class="tot"><td>Total</td><td class="w">${fmtPct.format(tp)}%</td><td class="w">100%</td><td class="w">${fmtW(per.dough)}</td></tr></table></div>`;
   }
   function renderRecipes() {
     const notice = [];
     if (customized) notice.push(`<p class="hint">You've changed these recipes in this browser. Changes save automatically when you tap Done.</p>`);
+    notice.push(PCT_NOTE);
     $("recipe-notice").innerHTML = notice.join("");
     $("recipe-actions").hidden = !!editing;
     $("share-block").hidden = !!editing;
@@ -555,7 +561,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const d = editing.draft;
     const lu = loafEntryUnit();
     const loafVal = round(toEntry(d.loafWeight, lu), lu === "g" ? 0 : 3);
-    const vLabel = d.mode === "pct" ? "Baker's %" : "Weight (" + d.entryUnit + ")";
+    const vLabel = d.mode === "pct" ? "% of flour" : "Weight (" + d.entryUnit + ")";
     return `<div class="editor">
       <div class="fgrid">
         <div class="field"><label for="ed-name">Recipe name</label><input id="ed-name" data-f="name" value="${esc(d.name)}" placeholder="e.g. Seeded Rye"></div>
@@ -564,7 +570,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       <div class="field"><span class="lbl">Enter the formula as</span>
         <div class="actions">
           <div class="seg" role="group" aria-label="Formula entry">
-            <button type="button" id="ed-mode-pct" data-mode="pct" aria-pressed="${d.mode === "pct"}">Baker's %</button>
+            <button type="button" id="ed-mode-pct" data-mode="pct" aria-pressed="${d.mode === "pct"}">% of flour</button>
             <button type="button" id="ed-mode-w" data-mode="w" aria-pressed="${d.mode === "w"}">Weights from a batch</button>
           </div>
           ${d.mode === "w" ? `<div class="seg" role="group" aria-label="Weight unit for entry">
@@ -572,6 +578,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
         </div>
       </div>
       ${d.mode === "w" ? `<div class="batch"><label for="ed-batch">This batch makes</label><input id="ed-batch" data-f="batch" type="number" inputmode="numeric" min="1" step="1" value="${d.batchLoaves}"> loaves</div>` : ""}
+      <p class="hint">Percentages are of the total flour (all flours = 100%), not of the total dough. Each line also shows its % of the dough.</p>
       <div class="irows">
         <div class="ihead"><span>Ingredient</span><span class="r">${esc(vLabel)}</span><span class="t">Type</span><span></span></div>
         <datalist id="ed-ing-options">${ingredientOptions().map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
@@ -601,11 +608,14 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function updateChecks() {
     const el = $("ed-checks"); if (!el) return;
     const d = editing.draft;
+    const tpAll = totalPct(d);
     d.ingredients.forEach((i, k) => {
       const box = $("ed-i" + k + "-range"); if (!box) return;
-      const n = rangeNote(i.name, i.pct);
-      box.hidden = !n;
-      box.textContent = n ? n.text : "";
+      const n = rangeNote(i.name, i.pct), p = num(i.pct), parts = [];
+      if (n) parts.push(n.text + " of flour");
+      if (p > 0 && tpAll > 0) parts.push(fmtPct.format(p * 100 / tpAll) + "% of dough");
+      box.hidden = !parts.length;
+      box.textContent = parts.join(" · ");
       box.className = "irange" + (n && n.bad ? " bad" : "");
     });
     const fp = flourPct(d);
