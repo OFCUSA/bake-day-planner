@@ -186,6 +186,12 @@ details.rb table { border-top: 1px solid var(--line); }
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; align-items: center; }
 .irow input.v { font-family: var(--mono); text-align: right; }
 .irow .x { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+.cattabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.cattabs button { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 600; cursor: pointer; }
+.cattabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.cattabs button:disabled { opacity: 0.5; cursor: default; }
+.cattabs .n { margin-left: 8px; font-family: var(--mono); font-size: 0.8rem; opacity: 0.75; }
+.field select { border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; background: var(--bg); min-width: 0; width: 100%; }
 .tscroll { overflow-x: auto; }
 table.ing tr.tot td { font-weight: 600; border-top: 2px solid var(--line); }
 .pctnote { background: var(--accent-soft); color: var(--ink); padding: 10px 14px; border-radius: 8px; margin: 0; }
@@ -306,17 +312,29 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
 
   // ---------- defaults (used until recipes.json loads) ----------
   const DEFAULTS = {"version":1,"sample":false,"recipes":[
-    {"id":"semola","name":"Semola Sourdough","notes":"From the sample batch: 350 g bread flour, 100 g fine semola, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt (950 g of dough).","ingredients":[{"name":"Bread flour","pct":77.7778,"type":"flour"},{"name":"Fine course semola","pct":22.2222,"type":"flour"},{"name":"Liquid Starter","pct":33.3333,"type":"other"},{"name":"Water","pct":74.4444,"type":"liquid"},{"name":"Diastatic malt","pct":1.1111,"type":"other"},{"name":"Salt","pct":2.2222,"type":"other"}]}
+    {"id":"semola","name":"Semola Sourdough","category":"bread","notes":"Flour A = bread flour. Flour B = fine course semola. Sample batch: 350 g Flour A, 100 g Flour B, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt (950 g of dough).","ingredients":[{"name":"Flour A","pct":77.7778,"type":"flour"},{"name":"Flour B","pct":22.2222,"type":"flour"},{"name":"Liquid Starter","pct":33.3333,"type":"other"},{"name":"Water","pct":74.4444,"type":"liquid"},{"name":"Diastatic malt","pct":1.1111,"type":"other"},{"name":"Salt","pct":2.2222,"type":"other"}]}
   ]};
 
   const G_PER_LB = 453.59237, G_PER_OZ = 28.349523125;
 
+  // Recipe categories (tabs on the Recipes page, groups in the production recipe list).
+  const CATEGORIES = [
+    { id: "bread",    label: "Bread Recipes" },
+    { id: "focaccia", label: "Focaccia Recipes" },
+    { id: "pizza",    label: "Pizza Recipes" },
+    { id: "other",    label: "Other Recipes" },
+  ];
+  const catOf = (c) => (CATEGORIES.some((x) => x.id === c) ? c : "other");
+  const catLabel = (c) => CATEGORIES.find((x) => x.id === catOf(c)).label;
+  let recipeCat = catOf(load("bdp.recipeCat", "bread"));
+
   // Ingredient dropdown for recipes, with the allowed baker's % range of each (percent of total flour).
   // Picking a name also sets its type (flour / liquid / other).
+  // Flours A/B/C have no range: the recipe note says which flour each one is.
   const INGREDIENT_GUIDE = [
-    { name: "Flour",              type: "flour",  min: 50,  max: 100 },
-    { name: "Bread Flour",        type: "flour",  min: 50,  max: 100 },
-    { name: "Fine Course Semola", type: "flour",  min: 10,  max: 50 },
+    { name: "Flour A",            type: "flour" },
+    { name: "Flour B",            type: "flour" },
+    { name: "Flour C",            type: "flour" },
     { name: "Water",              type: "liquid", min: 60,  max: 85 },
     { name: "Salt",               type: "other",  min: 1.8, max: 3 },
     { name: "Diastatic Malt",     type: "other",  min: 0.2, max: 1 },
@@ -329,7 +347,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   const PCT_NOTE = `<p class="hint pctnote"><b>How the percentages work:</b> recipes use <b>baker's percentages</b>. Each ingredient is a % of the <b>total flour</b> weight (all flours together = 100%), not of the total dough weight. The <b>% dough</b> column shows each ingredient's share of the whole dough, for reference. Allowed min/max ranges are % of flour.</p>`;
   const guideFor = (name) => INGREDIENT_GUIDE.find((g) => g.name.toLowerCase() === String(name || "").trim().toLowerCase());
   function rangeNote(name, pct) {
-    const g = guideFor(name); if (!g) return null;
+    const g = guideFor(name); if (!g || g.min == null) return null;
     const v = num(pct), range = fmtPct.format(g.min) + "–" + fmtPct.format(g.max) + "%";
     if (v < g.min) return { bad: true, short: "below min " + fmtPct.format(g.min) + "%", text: "Below the minimum: allowed " + range };
     if (v > g.max) return { bad: true, short: "above max " + fmtPct.format(g.max) + "%", text: "Above the maximum: allowed " + range };
@@ -340,7 +358,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const seen = new Set(), out = [];
     const add = (n) => { const s = String(n || "").trim(); if (s && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); } };
     // Most-used first, in this order; everything else (other guide names and names used in recipes) alphabetically.
-    ["Flour", "Water", "Liquid Starter", "Stiff Starter", "Fresh Yeast", "Dry Yeast", "Salt"].forEach(add);
+    ["Flour A", "Flour B", "Flour C", "Water", "Liquid Starter", "Stiff Starter", "Fresh Yeast", "Dry Yeast", "Salt"].forEach(add);
     const rest = INGREDIENT_GUIDE.map((g) => g.name).concat(...data.recipes.map((r) => r.ingredients.map((i) => i.name)));
     rest.sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base" })).forEach(add);
     return out;
@@ -440,7 +458,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       return `<div class="pline">
         <div class="pl-top">
           <select id="line-${esc(l.id)}-recipe" data-line="${esc(l.id)}" data-f="recipe" aria-label="Recipe for line ${k + 1}">
-            ${data.recipes.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}
+            ${CATEGORIES.map((c) => { const rs = data.recipes.filter((x) => catOf(x.category) === c.id); return rs.length ? `<optgroup label="${esc(c.label)}">${rs.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}
           </select>
           <button class="x" type="button" data-del-line="${esc(l.id)}" aria-label="Remove line ${k + 1}">×</button>
         </div>
@@ -508,6 +526,12 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       r.ingredients.map((i) => `<tr><td>${esc(i.name)}${typeTag(i.type)}${rangeTag(i)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtPct.format(tp ? num(i.pct) * 100 / tp : 0)}%</td></tr>`).join("") +
       `<tr class="tot"><td>Total</td><td class="w">${fmtPct.format(tp)}%</td><td class="w">100%</td></tr></table></div>`;
   }
+  function catTabs() {
+    return `<div class="cattabs" role="tablist" aria-label="Recipe categories">` + CATEGORIES.map((c) => {
+      const n = data.recipes.filter((r) => catOf(r.category) === c.id).length;
+      return `<button type="button" role="tab" data-cat="${c.id}" aria-selected="${c.id === recipeCat}"${editing ? " disabled" : ""}>${esc(c.label)}<span class="n">${n}</span></button>`;
+    }).join("") + `</div>`;
+  }
   function renderRecipes() {
     const notice = [];
     if (customized) notice.push(`<p class="hint">You've changed these recipes in this browser. Changes save automatically when you tap Done.</p>`);
@@ -519,7 +543,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     rb.hidden = !customized;
     rb.classList.toggle("armed", resetArmed);
     rb.textContent = resetArmed ? "Tap again to reset" : "Reset to bakery recipes";
-    const cards = data.recipes.map((r) => {
+    const cards = data.recipes.filter((r) => catOf(r.category) === recipeCat || (editing && editing.id === r.id)).map((r) => {
       if (editing && editing.id === r.id) return `<div class="rcard">${editorHTML()}</div>`;
       return `<div class="rcard">
         <div class="rcard-head"><div><h3>${esc(r.name)}</h3><small>${esc(recipeMeta(r))}</small></div>
@@ -528,7 +552,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
         ${formulaTable(r)}</div>`;
     });
     if (editing && editing.isNew) cards.push(`<div class="rcard">${editorHTML()}</div>`);
-    $("recipe-list").innerHTML = cards.join("") || `<p class="hint">No recipes yet.</p>`;
+    $("recipe-list").innerHTML = catTabs() + (cards.join("") || `<p class="hint">No ${esc(catLabel(recipeCat).toLowerCase())} yet. Tap <b>+ Add recipe</b> to create one.</p>`);
     if (editing) updateChecks();
   }
 
@@ -536,8 +560,9 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function startEdit(id) {
     const r = id ? data.recipes.find((x) => x.id === id) : null;
     const draft = r ? clone(r) : { id: "r" + Date.now().toString(36), name: "", notes: "", ingredients: [
-      { name: "Flour", pct: 100, type: "flour" }, { name: "Water", pct: 70, type: "liquid" }, { name: "Liquid Starter", pct: 20, type: "other" }, { name: "Salt", pct: 2.2, type: "other" }] };
+      { name: "Flour A", pct: 100, type: "flour" }, { name: "Water", pct: 70, type: "liquid" }, { name: "Liquid Starter", pct: 20, type: "other" }, { name: "Salt", pct: 2.2, type: "other" }] };
     delete draft.loafWeight;
+    draft.category = catOf(r ? r.category : recipeCat);
     draft.mode = "pct";
     draft.entryUnit = unit === "lb" ? "lb" : "g";
     editing = { id: draft.id, isNew: !r, draft };
@@ -557,7 +582,10 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const d = editing.draft;
     const vLabel = d.mode === "pct" ? "% of flour" : "Weight (" + d.entryUnit + ")";
     return `<div class="editor">
-      <div class="field"><label for="ed-name">Recipe name</label><input id="ed-name" data-f="name" value="${esc(d.name)}" placeholder="e.g. Seeded Rye"></div>
+      <div class="fgrid">
+        <div class="field"><label for="ed-name">Recipe name</label><input id="ed-name" data-f="name" value="${esc(d.name)}" placeholder="e.g. Seeded Rye"></div>
+        <div class="field"><label for="ed-cat">Category</label><select id="ed-cat" data-f="cat">${CATEGORIES.map((c) => `<option value="${c.id}"${catOf(d.category) === c.id ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></div>
+      </div>
       <div class="field"><span class="lbl">Enter the formula as</span>
         <div class="actions">
           <div class="seg" role="group" aria-label="Formula entry">
@@ -621,6 +649,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const t = e.target, f = t.dataset.f; if (!f || !editing) return;
     const d = editing.draft, k = num(t.dataset.k);
     if (f === "name") d.name = t.value;
+    else if (f === "cat") d.category = catOf(t.value);
     else if (f === "notes") d.notes = t.value;
     else if (f === "iname") {
       d.ingredients[k].name = t.value;
@@ -643,10 +672,11 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     if (!d.name.trim()) msg = "Give the recipe a name.";
     else if (!(flourPct(d) > 0)) msg = "Mark at least one ingredient as Flour, with an amount above zero.";
     if (msg) { err.textContent = msg; err.hidden = false; err.style.color = "var(--warn)"; return; }
-    const out = { id: d.id, name: d.name.trim(), notes: (d.notes || "").trim(),
+    const out = { id: d.id, name: d.name.trim(), category: catOf(d.category), notes: (d.notes || "").trim(),
       ingredients: d.ingredients.map((i) => ({ name: i.name.trim(), pct: round(num(i.pct), 2), type: i.type })) };
     const idx = data.recipes.findIndex((r) => r.id === d.id);
     if (idx >= 0) data.recipes[idx] = out; else data.recipes.push(out);
+    recipeCat = out.category; store("bdp.recipeCat", recipeCat);
     editing = null;
     persistRecipes();
     renderAll();
@@ -739,6 +769,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   rl.addEventListener("change", (e) => { if (e.target.dataset.f === "itype") onEditorInput(e); });
   rl.addEventListener("click", (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.cat) { recipeCat = catOf(t.dataset.cat); store("bdp.recipeCat", recipeCat); return renderRecipes(); }
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (!editing) return;
     const d = editing.draft;
@@ -805,10 +836,14 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     return d && Array.isArray(d.recipes) && d.recipes.every((r) => r && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.ingredients));
   }
   // Old ingredient names that were retired from the list, and what they became.
-  const RENAMED = { "starter": "Liquid Starter" };
+  const RENAMED = {
+    "starter": "Liquid Starter",
+    "flour": "Flour A", "bread flour": "Flour A",
+    "fine course semola": "Flour B", "fine semola": "Flour B", "semola": "Flour B", "semolina": "Flour B",
+  };
   const renameIngredient = (n) => RENAMED[String(n).trim().toLowerCase()] || n;
   function normalize(d) {
-    return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, notes: String(r.notes || ""),
+    return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, category: catOf(r.category), notes: String(r.notes || ""),
       ingredients: r.ingredients.map((i) => ({ name: renameIngredient(String(i.name || "")), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
   }
   // The site's recipes.json holds the bakery's recipes; this browser's own edits win over it.
