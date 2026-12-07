@@ -186,6 +186,9 @@ details.rb table { border-top: 1px solid var(--line); }
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; align-items: center; }
 .irow input.v { font-family: var(--mono); text-align: right; }
 .irow .x { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+.irange { grid-column: 1 / -1; font-size: 0.8rem; color: var(--muted); margin-top: -2px; }
+.irange.bad { color: var(--warn); font-weight: 600; }
+.tag.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .ihead { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; }
 .ihead span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
 .ihead span.r { text-align: right; }
@@ -303,6 +306,32 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   ]};
 
   const G_PER_LB = 453.59237, G_PER_OZ = 28.349523125;
+
+  // Ingredient dropdown for recipes, with the allowed baker's % range of each (percent of total flour).
+  const INGREDIENT_GUIDE = [
+    { name: "Fresh Yeast",    min: 0.5, max: 4 },
+    { name: "Dry Yeast",      min: 0.2, max: 1.5 },
+    { name: "Olive Oil",      min: 1,   max: 10 },
+    { name: "Liquid Starter", min: 10,  max: 40 },
+    { name: "Stiff Starter",  min: 10,  max: 30 },
+    { name: "Diastatic Malt", min: 0.2, max: 1 },
+  ];
+  const guideFor = (name) => INGREDIENT_GUIDE.find((g) => g.name.toLowerCase() === String(name || "").trim().toLowerCase());
+  function rangeNote(name, pct) {
+    const g = guideFor(name); if (!g) return null;
+    const v = num(pct), range = fmtPct.format(g.min) + "–" + fmtPct.format(g.max) + "%";
+    if (v < g.min) return { bad: true, short: "below min " + fmtPct.format(g.min) + "%", text: "Below the minimum: allowed " + range };
+    if (v > g.max) return { bad: true, short: "above max " + fmtPct.format(g.max) + "%", text: "Above the maximum: allowed " + range };
+    return { bad: false, text: "Allowed: " + range };
+  }
+  function rangeTag(i) { const n = rangeNote(i.name, i.pct); return n && n.bad ? `<span class="tag warn" title="${esc(n.text)}">${esc(n.short)}</span>` : ""; }
+  function ingredientOptions() {
+    const seen = new Set(), out = [];
+    const add = (n) => { const s = String(n || "").trim(); if (s && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); } };
+    INGREDIENT_GUIDE.forEach((g) => add(g.name));
+    data.recipes.forEach((r) => r.ingredients.forEach((i) => add(i.name)));
+    return out;
+  }
 
   // ---------- small helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -463,7 +492,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function formulaTable(r) {
     const per = calcRecipe(r, 1, 0);
     return `<table class="ing"><tr><th>Ingredient</th><th class="w">Baker's %</th><th class="w">Per loaf</th></tr>` +
-      r.ingredients.map((i, k) => `<tr><td>${esc(i.name)}${typeTag(i.type)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtW(per.items[k] ? per.items[k].grams : 0)}</td></tr>`).join("") +
+      r.ingredients.map((i, k) => `<tr><td>${esc(i.name)}${typeTag(i.type)}${rangeTag(i)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtW(per.items[k] ? per.items[k].grams : 0)}</td></tr>`).join("") +
       `</table>`;
   }
   function renderRecipes() {
@@ -537,8 +566,9 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       ${d.mode === "w" ? `<div class="batch"><label for="ed-batch">This batch makes</label><input id="ed-batch" data-f="batch" type="number" inputmode="numeric" min="1" step="1" value="${d.batchLoaves}"> loaves</div>` : ""}
       <div class="irows">
         <div class="ihead"><span>Ingredient</span><span class="r">${esc(vLabel)}</span><span class="t">Type</span><span></span></div>
+        <datalist id="ed-ing-options">${ingredientOptions().map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
         ${d.ingredients.map((i, k) => `<div class="irow">
-          <input id="ed-i${k}-name" data-k="${k}" data-f="iname" value="${esc(i.name)}" aria-label="Ingredient ${k + 1} name" placeholder="Ingredient">
+          <input id="ed-i${k}-name" data-k="${k}" data-f="iname" value="${esc(i.name)}" aria-label="Ingredient ${k + 1} name" placeholder="Pick or type" list="ed-ing-options" autocomplete="off">
           <input class="v" id="ed-i${k}-v" data-k="${k}" data-f="ival" type="number" inputmode="decimal" min="0" step="any" value="${d.mode === "pct" ? num(i.pct) : num(i.w)}" aria-label="${esc(vLabel)} for ingredient ${k + 1}">
           <select id="ed-i${k}-type" data-k="${k}" data-f="itype" aria-label="Type of ingredient ${k + 1}">
             <option value="flour"${i.type === "flour" ? " selected" : ""}>Flour</option>
@@ -546,6 +576,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
             <option value="other"${i.type === "other" ? " selected" : ""}>Other</option>
           </select>
           <button class="x" type="button" data-remove="${k}" aria-label="Remove ingredient ${k + 1}">×</button>
+          <div class="irange" id="ed-i${k}-range" aria-live="polite" hidden></div>
         </div>`).join("")}
         <div><button class="btn ghost" type="button" id="ed-add-ing">+ Ingredient</button></div>
       </div>
@@ -562,6 +593,13 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function updateChecks() {
     const el = $("ed-checks"); if (!el) return;
     const d = editing.draft;
+    d.ingredients.forEach((i, k) => {
+      const box = $("ed-i" + k + "-range"); if (!box) return;
+      const n = rangeNote(i.name, i.pct);
+      box.hidden = !n;
+      box.textContent = n ? n.text : "";
+      box.className = "irange" + (n && n.bad ? " bad" : "");
+    });
     const fp = flourPct(d);
     const flourOk = Math.abs(fp - 100) < 0.05;
     const lu = loafEntryUnit();
