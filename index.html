@@ -308,13 +308,19 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   const G_PER_LB = 453.59237, G_PER_OZ = 28.349523125;
 
   // Ingredient dropdown for recipes, with the allowed baker's % range of each (percent of total flour).
+  // Picking a name also sets its type (flour / liquid / other).
   const INGREDIENT_GUIDE = [
-    { name: "Fresh Yeast",    min: 0.5, max: 4 },
-    { name: "Dry Yeast",      min: 0.2, max: 1.5 },
-    { name: "Olive Oil",      min: 1,   max: 10 },
-    { name: "Liquid Starter", min: 10,  max: 40 },
-    { name: "Stiff Starter",  min: 10,  max: 30 },
-    { name: "Diastatic Malt", min: 0.2, max: 1 },
+    { name: "Bread Flour",        type: "flour",  min: 50,  max: 100 },
+    { name: "Fine Course Semola", type: "flour",  min: 10,  max: 50 },
+    { name: "Water",              type: "liquid", min: 60,  max: 85 },
+    { name: "Starter",            type: "other",  min: 10,  max: 40 },
+    { name: "Salt",               type: "other",  min: 1.8, max: 2.5 },
+    { name: "Diastatic Malt",     type: "other",  min: 0.2, max: 1 },
+    { name: "Fresh Yeast",        type: "other",  min: 0.5, max: 4 },
+    { name: "Dry Yeast",          type: "other",  min: 0.2, max: 1.5 },
+    { name: "Olive Oil",          type: "other",  min: 1,   max: 10 },
+    { name: "Liquid Starter",     type: "other",  min: 10,  max: 40 },
+    { name: "Stiff Starter",      type: "other",  min: 10,  max: 30 },
   ];
   const guideFor = (name) => INGREDIENT_GUIDE.find((g) => g.name.toLowerCase() === String(name || "").trim().toLowerCase());
   function rangeNote(name, pct) {
@@ -617,7 +623,15 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     else if (f === "notes") d.notes = t.value;
     else if (f === "loaf") d.loafWeight = fromEntry(num(t.value), loafEntryUnit());
     else if (f === "batch") { d.batchLoaves = Math.max(1, Math.floor(num(t.value)) || 1); weightsToPct(d); }
-    else if (f === "iname") d.ingredients[k].name = t.value;
+    else if (f === "iname") {
+      d.ingredients[k].name = t.value;
+      const g = guideFor(t.value);
+      if (g && g.type && d.ingredients[k].type !== g.type) {
+        d.ingredients[k].type = g.type;
+        const sel = $("ed-i" + k + "-type"); if (sel) sel.value = g.type;
+        if (d.mode === "w") weightsToPct(d);
+      }
+    }
     else if (f === "itype") { d.ingredients[k].type = t.value; if (d.mode === "w") weightsToPct(d); }
     else if (f === "ival") { if (d.mode === "pct") d.ingredients[k].pct = num(t.value); else { d.ingredients[k].w = num(t.value); weightsToPct(d); } }
     updateChecks();
