@@ -5,8 +5,7 @@
     {
       "id": "semola",
       "name": "Semola Sourdough",
-      "loafWeight": 950,
-      "notes": "From the sample batch: 350 g bread flour, 100 g fine semola, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt = one 950 g loaf.",
+      "notes": "From the sample batch: 350 g bread flour, 100 g fine semola, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt (950 g of dough).",
       "ingredients": [
         { "name": "Bread flour", "pct": 77.7778, "type": "flour" },
         { "name": "Fine course semola", "pct": 22.2222, "type": "flour" },
