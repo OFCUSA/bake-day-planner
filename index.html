@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PANARTE Bake Day Planner</title>
-<meta name="application-name" content="PANARTE">
-<meta name="apple-mobile-web-app-title" content="PANARTE">
+<title>Bake Day Planner</title>
+<meta name="application-name" content="Bake Day Planner">
+<meta name="apple-mobile-web-app-title" content="Bake Day">
 <meta name="description" content="Pick a recipe, loaf weight and number of loaves; get every ingredient weight in grams or pounds.">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
@@ -444,7 +444,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function listText() {
     const a = aggregate();
     const day = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const out = ["PANARTE bake plan – " + day, ""];
+    const out = ["Bake plan – " + day, ""];
     const active = liveLines().filter((l) => l.count && l.weight > 0);
     for (const l of active) out.push(`${recipeOf(l).name}: ${l.count} × ${fmtW(l.weight)}`);
     out.push("", `Ingredients (includes ${fmtPct.format(extraPct)}% extra):`);
