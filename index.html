@@ -310,6 +310,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   // Ingredient dropdown for recipes, with the allowed baker's % range of each (percent of total flour).
   // Picking a name also sets its type (flour / liquid / other).
   const INGREDIENT_GUIDE = [
+    { name: "Flour",              type: "flour",  min: 50,  max: 100 },
     { name: "Bread Flour",        type: "flour",  min: 50,  max: 100 },
     { name: "Fine Course Semola", type: "flour",  min: 10,  max: 50 },
     { name: "Water",              type: "liquid", min: 60,  max: 85 },
@@ -334,8 +335,10 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   function ingredientOptions() {
     const seen = new Set(), out = [];
     const add = (n) => { const s = String(n || "").trim(); if (s && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); } };
-    INGREDIENT_GUIDE.forEach((g) => add(g.name));
-    data.recipes.forEach((r) => r.ingredients.forEach((i) => add(i.name)));
+    // Most-used first, in this order; everything else (other guide names and names used in recipes) alphabetically.
+    ["Flour", "Water", "Liquid Starter", "Stiff Starter", "Fresh Yeast", "Dry Yeast", "Salt"].forEach(add);
+    const rest = INGREDIENT_GUIDE.map((g) => g.name).concat(...data.recipes.map((r) => r.ingredients.map((i) => i.name)));
+    rest.sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base" })).forEach(add);
     return out;
   }
 
