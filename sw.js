@@ -1,7 +1,7 @@
 // Offline support for PANARTE Bake Day Planner.
 // Bump VERSION whenever you upload a new index.html so phones pick up the change.
-const VERSION = "bdp-v2";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "recipes.json"];
+const VERSION = "bdp-v3";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "logo.png", "icon-192.png", "icon-512.png", "recipes.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
