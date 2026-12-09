@@ -196,6 +196,12 @@ textarea.method { min-height: 150px; }
 .tag.lock { background: var(--ink); color: var(--bg); border-color: transparent; }
 .tag.mine { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
 .rcard-head .actions { flex-wrap: nowrap; }
+.cattabs, .rectabs { scrollbar-width: none; }
+.cattabs::-webkit-scrollbar, .rectabs::-webkit-scrollbar { display: none; }
+.rectabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.rectabs button { flex: none; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: var(--muted); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; cursor: pointer; }
+.rectabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.rectabs button:disabled { opacity: 0.5; cursor: default; }
 .cattabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
 .cattabs button { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 600; cursor: pointer; }
 .cattabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -334,6 +340,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   const catOf = (c) => (CATEGORIES.some((x) => x.id === c) ? c : "other");
   const catLabel = (c) => CATEGORIES.find((x) => x.id === catOf(c)).label;
   let recipeCat = catOf(load("bdp.recipeCat", "bread"));
+  let recipeSel = load("bdp.recipeSel", {}) || {};   // the recipe shown in each category's sub-tabs
 
   // Ingredient dropdown for recipes, with the allowed baker's % range of each (percent of total flour).
   // Picking a name also sets its type (flour / liquid / other).
@@ -543,6 +550,22 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     return `<div class="rtabs"><div class="rtab-btns" role="tablist">${btn("notes", "Notes")}${btn("method", "Method")}</div>` +
       `<p class="rtab-body${text ? "" : " empty"}">${text ? esc(text) : (tab === "method" ? "No method written yet. Tap Edit to add the steps." : "No notes yet. Tap Edit to add them.")}</p></div>`;
   }
+  // One sub-tab per recipe inside the chosen category; only the selected recipe is shown.
+  const inCat = () => data.recipes.filter((r) => catOf(r.category) === recipeCat);
+  function selectedId() {
+    const list = inCat(), want = recipeSel[recipeCat];
+    return list.some((r) => r.id === want) ? want : (list[0] && list[0].id);
+  }
+  function visibleRecipes() {
+    if (editing) return data.recipes.filter((r) => r.id === editing.id);
+    const id = selectedId(); return data.recipes.filter((r) => r.id === id);
+  }
+  function recipeTabs() {
+    const list = inCat(); if (!list.length) return "";
+    const sel = editing ? editing.id : selectedId();
+    return `<div class="rectabs" role="tablist" aria-label="Recipes">` + list.map((r) =>
+      `<button type="button" role="tab" data-rsel="${esc(r.id)}" aria-selected="${r.id === sel}"${editing ? " disabled" : ""}>${esc(r.name)}</button>`).join("") + `</div>`;
+  }
   function catTabs() {
     return `<div class="cattabs" role="tablist" aria-label="Recipe categories">` + CATEGORIES.map((c) => {
       const n = data.recipes.filter((r) => catOf(r.category) === c.id).length;
@@ -556,7 +579,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     $("recipe-notice").innerHTML = notice.join("");
     $("recipe-actions").hidden = !!editing;
     $("share-block").hidden = !!editing;
-    const cards = data.recipes.filter((r) => catOf(r.category) === recipeCat || (editing && editing.id === r.id)).map((r) => {
+    const cards = visibleRecipes().map((r) => {
       if (editing && editing.id === r.id) return `<div class="rcard">${editorHTML()}</div>`;
       const locked = isBakery(r);
       return `<div class="rcard">
@@ -566,7 +589,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
         ${formulaTable(r)}</div>`;
     });
     if (editing && editing.isNew) cards.push(`<div class="rcard">${editorHTML()}</div>`);
-    $("recipe-list").innerHTML = catTabs() + (cards.join("") || `<p class="hint">No ${esc(catLabel(recipeCat).toLowerCase())} yet. Tap <b>+ Add recipe</b> to create one.</p>`);
+    $("recipe-list").innerHTML = catTabs() + recipeTabs() + (cards.join("") || `<p class="hint">No ${esc(catLabel(recipeCat).toLowerCase())} yet. Tap <b>+ Add recipe</b> to create one.</p>`);
     if (editing) updateChecks();
   }
 
@@ -699,6 +722,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const idx = data.recipes.findIndex((r) => r.id === d.id);
     if (idx >= 0) data.recipes[idx] = out; else data.recipes.push(out);
     recipeCat = out.category; store("bdp.recipeCat", recipeCat);
+    recipeSel[out.category] = out.id; store("bdp.recipeSel", recipeSel);
     editing = null;
     persistRecipes();
     renderAll();
@@ -798,6 +822,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.cat) { recipeCat = catOf(t.dataset.cat); store("bdp.recipeCat", recipeCat); return renderRecipes(); }
     if (t.dataset.rtab) { cardTab[t.dataset.rid] = t.dataset.rtab; return renderRecipes(); }
+    if (t.dataset.rsel) { recipeSel[recipeCat] = t.dataset.rsel; store("bdp.recipeSel", recipeSel); return renderRecipes(); }
     if (t.dataset.dup) return duplicate(t.dataset.dup);
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (!editing) return;
