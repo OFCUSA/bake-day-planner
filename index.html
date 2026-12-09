@@ -171,6 +171,13 @@ details.rb table { border-top: 1px solid var(--line); }
 .rcard-head h3 { font-size: 1.05rem; font-weight: 600; font-family: var(--body); }
 .rcard-head small { color: var(--muted); display: block; font-size: 0.85rem; }
 .rnotes { padding: 0 14px 12px; color: var(--muted); font-size: 0.9rem; margin: 0; }
+.rtabs { padding: 0 14px 12px; }
+.rtab-btns { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.rtab-btns button { border: 0; background: none; padding: 8px 12px; min-height: 40px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; cursor: pointer; }
+.rtab-btns button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.rtab-body { margin: 0; white-space: pre-wrap; font-size: 0.92rem; color: var(--ink); max-width: 70ch; }
+.rtab-body.empty { color: var(--muted); }
+textarea.method { min-height: 150px; }
 .rcard table { border-top: 1px solid var(--line); }
 
 .editor { padding: 14px; display: flex; flex-direction: column; gap: 14px; border-top: 3px solid var(--accent); border-radius: 10px; }
@@ -526,6 +533,15 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       r.ingredients.map((i) => `<tr><td>${esc(i.name)}${typeTag(i.type)}${rangeTag(i)}</td><td class="w">${fmtPct.format(num(i.pct))}%</td><td class="w">${fmtPct.format(tp ? num(i.pct) * 100 / tp : 0)}%</td></tr>`).join("") +
       `<tr class="tot"><td>Total</td><td class="w">${fmtPct.format(tp)}%</td><td class="w">100%</td></tr></table></div>`;
   }
+  const cardTab = {}; // which text tab (notes / method) each recipe card is showing
+  function textTabs(r) {
+    if (!r.notes && !r.method) return "";
+    const tab = cardTab[r.id] || (r.notes ? "notes" : "method");
+    const text = tab === "method" ? r.method : r.notes;
+    const btn = (id, label) => `<button type="button" role="tab" data-rtab="${id}" data-rid="${esc(r.id)}" aria-selected="${tab === id}">${label}</button>`;
+    return `<div class="rtabs"><div class="rtab-btns" role="tablist">${btn("notes", "Notes")}${btn("method", "Method")}</div>` +
+      `<p class="rtab-body${text ? "" : " empty"}">${text ? esc(text) : (tab === "method" ? "No method written yet. Tap Edit to add the steps." : "No notes yet. Tap Edit to add them.")}</p></div>`;
+  }
   function catTabs() {
     return `<div class="cattabs" role="tablist" aria-label="Recipe categories">` + CATEGORIES.map((c) => {
       const n = data.recipes.filter((r) => catOf(r.category) === c.id).length;
@@ -548,7 +564,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       return `<div class="rcard">
         <div class="rcard-head"><div><h3>${esc(r.name)}</h3><small>${esc(recipeMeta(r))}</small></div>
         ${canEdit && !editing ? `<button class="btn" type="button" data-edit="${esc(r.id)}">Edit</button>` : ""}</div>
-        ${r.notes ? `<p class="rnotes">${esc(r.notes)}</p>` : ""}
+        ${textTabs(r)}
         ${formulaTable(r)}</div>`;
     });
     if (editing && editing.isNew) cards.push(`<div class="rcard">${editorHTML()}</div>`);
@@ -614,7 +630,8 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
         <div><button class="btn ghost" type="button" id="ed-add-ing">+ Ingredient</button></div>
       </div>
       <div class="checks" id="ed-checks"></div>
-      <div class="field"><label for="ed-notes">Notes</label><textarea id="ed-notes" data-f="notes" placeholder="Method, timings, levain build…">${esc(d.notes || "")}</textarea></div>
+      <div class="field"><label for="ed-notes">Notes</label><textarea id="ed-notes" data-f="notes" placeholder="Which flour Flour A, B and C are; sourcing; tips…">${esc(d.notes || "")}</textarea></div>
+      <div class="field"><label for="ed-method">Method</label><textarea id="ed-method" data-f="method" class="method" placeholder="1. Mix…&#10;2. Bulk fermentation…&#10;3. Divide and shape…&#10;4. Proof…&#10;5. Bake…">${esc(d.method || "")}</textarea></div>
       <p class="hint" id="ed-error" hidden></p>
       <div class="actions">
         <button class="btn primary" type="button" id="ed-done">Done</button>
@@ -651,6 +668,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     if (f === "name") d.name = t.value;
     else if (f === "cat") d.category = catOf(t.value);
     else if (f === "notes") d.notes = t.value;
+    else if (f === "method") d.method = t.value;
     else if (f === "iname") {
       d.ingredients[k].name = t.value;
       const g = guideFor(t.value);
@@ -672,7 +690,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     if (!d.name.trim()) msg = "Give the recipe a name.";
     else if (!(flourPct(d) > 0)) msg = "Mark at least one ingredient as Flour, with an amount above zero.";
     if (msg) { err.textContent = msg; err.hidden = false; err.style.color = "var(--warn)"; return; }
-    const out = { id: d.id, name: d.name.trim(), category: catOf(d.category), notes: (d.notes || "").trim(),
+    const out = { id: d.id, name: d.name.trim(), category: catOf(d.category), notes: (d.notes || "").trim(), method: (d.method || "").trim(),
       ingredients: d.ingredients.map((i) => ({ name: i.name.trim(), pct: round(num(i.pct), 2), type: i.type })) };
     const idx = data.recipes.findIndex((r) => r.id === d.id);
     if (idx >= 0) data.recipes[idx] = out; else data.recipes.push(out);
@@ -770,6 +788,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   rl.addEventListener("click", (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.cat) { recipeCat = catOf(t.dataset.cat); store("bdp.recipeCat", recipeCat); return renderRecipes(); }
+    if (t.dataset.rtab) { cardTab[t.dataset.rid] = t.dataset.rtab; return renderRecipes(); }
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (!editing) return;
     const d = editing.draft;
@@ -843,7 +862,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   };
   const renameIngredient = (n) => RENAMED[String(n).trim().toLowerCase()] || n;
   function normalize(d) {
-    return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, category: catOf(r.category), notes: String(r.notes || ""),
+    return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, category: catOf(r.category), notes: String(r.notes || ""), method: String(r.method || ""),
       ingredients: r.ingredients.map((i) => ({ name: renameIngredient(String(i.name || "")), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
   }
   // The site's recipes.json holds the bakery's recipes; this browser's own edits win over it.

@@ -1,6 +1,6 @@
 // Offline support for Bake Day Planner.
 // Bump VERSION whenever you upload a new index.html so phones pick up the change.
-const VERSION = "bdp-v12";
+const VERSION = "bdp-v13";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "logo.png", "icon-192.png", "icon-512.png", "recipes.json"];
 
 self.addEventListener("install", (event) => {
