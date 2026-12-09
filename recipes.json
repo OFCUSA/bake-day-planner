@@ -1,20 +1,113 @@
 {
-  "version": 1,
-  "sample": false,
-  "recipes": [
-    {
-      "id": "semola",
-      "name": "Semola Sourdough",
-      "category": "bread",
-      "notes": "Flour A = bread flour. Flour B = fine course semola. Sample batch: 350 g Flour A, 100 g Flour B, 150 g liquid starter, 335 g water, 5 g diastatic malt, 10 g salt (950 g of dough).",
-      "ingredients": [
-        { "name": "Flour A", "pct": 77.7778, "type": "flour" },
-        { "name": "Flour B", "pct": 22.2222, "type": "flour" },
-        { "name": "Liquid Starter", "pct": 33.3333, "type": "other" },
-        { "name": "Water", "pct": 74.4444, "type": "liquid" },
-        { "name": "Diastatic malt", "pct": 1.1111, "type": "other" },
-        { "name": "Salt", "pct": 2.2222, "type": "other" }
-      ]
-    }
-  ]
+    "version":  1,
+    "sample":  false,
+    "recipes":  [
+                    {
+                        "id":  "sour-dough-bread",
+                        "name":  "Sour Dough Bread",
+                        "category":  "bread",
+                        "notes":  "Flour A : Type 00 or Type 1 with W \u003c 360 or \u003c 13 gr. Protein.",
+                        "method":  "1. Starter feeding and autolyze: Feed the liquid sourdough starter and wait until it doubles in volume. Meanwhile, roughly mix the flours with approximately 90% of water and let rest for 30–60 minutes (autolyse).\n2. Mixing: Add the liquid sourdough starter and diastatic malt. Knead by hand or with a stand mixer until fully incorporated. Gradually add the salt and the remaining 10% of water. Continue kneading until the dough becomes smooth and elastic.\n3. Stretch and folds and bulk fermentation: Perform 3–4 sets of stretch and folds, either in the bowl or on a work surface, at 30-minute intervals. Cover and let the dough rise at room temperature (approximately 22–26 °C / 72–79 °F) until nearly doubled in volume.\n4. Shaping and final proofing: Shape the dough into a round or oval loaf and place it in a floured proofing basket or bowl. Allow the dough to proof for another 2–4 hours at room temperature, or refrigerate for 8–12 hours to develop more flavor and a crispier crust.\n5. Baking: Preheat a conventional oven (fan off) to its maximum temperature of 240–250 °C (464–482 °F). Turn the dough out onto parchment paper, score the surface, and bake with steam. To generate steam, place water into the automatic Panarte Steamer basket\nBake for 15 minutes at 240–250 °C (464–482 °F), then reduce the temperature to 200–220 °C (392–428 °F) and continue baking for another 25–30 minutes.\nAllow the bread to cool completely on a wire rack before packing.",
+                        "ingredients":  [
+                                            {
+                                                "name":  "Flour A",
+                                                "pct":  100,
+                                                "type":  "flour"
+                                            },
+                                            {
+                                                "name":  "Water",
+                                                "pct":  70,
+                                                "type":  "liquid"
+                                            },
+                                            {
+                                                "name":  "Liquid Starter",
+                                                "pct":  25,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Salt",
+                                                "pct":  2.5,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Diastatic Malt",
+                                                "pct":  1,
+                                                "type":  "other"
+                                            }
+                                        ]
+                    },
+                    {
+                        "id":  "sour-dough-semola-bread",
+                        "name":  "Sour Dough Semola Bread",
+                        "category":  "bread",
+                        "notes":  "Flour A : Type 00 or Type 1 with W \u003c 360 or \u003c 13 gr.Protein.   Flour B: Fine Coarse Semolina.",
+                        "method":  "1. Starter feeding and autolyze: Feed the liquid sourdough starter and wait until it doubles in volume. Meanwhile, roughly mix the flours with approximately 90% of water and let rest for 30–60 minutes (autolyse).\n2. Mixing: Add the liquid sourdough starter and diastatic malt. Knead by hand or with a stand mixer until fully incorporated. Gradually add the salt and the remaining 10% of water. Continue kneading until the dough becomes smooth and elastic.\n3. Stretch and folds and bulk fermentation: Perform 3–4 sets of stretch and folds, either in the bowl or on a work surface, at 30-minute intervals. Cover and let the dough rise at room temperature (approximately 22–26 °C / 72–79 °F) until nearly doubled in volume.\n4. Shaping and final proofing: Shape the dough into a round or oval loaf and place it in a floured proofing basket or bowl. Allow the dough to proof for another 2–4 hours at room temperature, or refrigerate for 8–12 hours to develop more flavor and a crispier crust.\n5. Baking: Preheat a conventional oven (fan off) to its maximum temperature of 240–250 °C (464–482 °F). Turn the dough out onto parchment paper, score the surface, and bake with steam. To generate steam, place water into the automatic Panarte Steamer basket\nBake for 15 minutes at 240–250 °C (464–482 °F), then reduce the temperature to 200–220 °C (392–428 °F) and continue baking for another 25–30 minutes.\nAllow the bread to cool completely on a wire rack before packing.",
+                        "ingredients":  [
+                                            {
+                                                "name":  "Flour A",
+                                                "pct":  75,
+                                                "type":  "flour"
+                                            },
+                                            {
+                                                "name":  "Flour B",
+                                                "pct":  25,
+                                                "type":  "flour"
+                                            },
+                                            {
+                                                "name":  "Water",
+                                                "pct":  70,
+                                                "type":  "liquid"
+                                            },
+                                            {
+                                                "name":  "Liquid Starter",
+                                                "pct":  25,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Salt",
+                                                "pct":  2.5,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Diastatic Malt",
+                                                "pct":  1,
+                                                "type":  "other"
+                                            }
+                                        ]
+                    },
+                    {
+                        "id":  "focaccia-genovese",
+                        "name":  "Focaccia Genovese",
+                        "category":  "focaccia",
+                        "notes":  "Flour A = W \u003c 380, Protein \u003c 13 gr.",
+                        "method":  "",
+                        "ingredients":  [
+                                            {
+                                                "name":  "Flour A",
+                                                "pct":  100,
+                                                "type":  "flour"
+                                            },
+                                            {
+                                                "name":  "Water",
+                                                "pct":  70,
+                                                "type":  "liquid"
+                                            },
+                                            {
+                                                "name":  "Liquid Starter",
+                                                "pct":  20,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Salt",
+                                                "pct":  3,
+                                                "type":  "other"
+                                            },
+                                            {
+                                                "name":  "Olive Oil",
+                                                "pct":  4,
+                                                "type":  "other"
+                                            }
+                                        ]
+                    }
+                ]
 }
