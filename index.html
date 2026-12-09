@@ -198,11 +198,11 @@ textarea.method { min-height: 150px; }
 .rcard-head .actions { flex-wrap: nowrap; }
 .cattabs, .rectabs { scrollbar-width: none; }
 .cattabs::-webkit-scrollbar, .rectabs::-webkit-scrollbar { display: none; }
-.rectabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-.rectabs button { flex: none; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: var(--muted); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; cursor: pointer; }
+.rectabs { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.rectabs button { flex: 0 1 auto; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: var(--muted); font-weight: 600; text-align: left; overflow-wrap: anywhere; border-bottom: 3px solid transparent; cursor: pointer; }
 .rectabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .rectabs button:disabled { opacity: 0.5; cursor: default; }
-.cattabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.cattabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; margin-bottom: 12px; }
 .cattabs button { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 600; cursor: pointer; }
 .cattabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .cattabs button:disabled { opacity: 0.5; cursor: default; }
