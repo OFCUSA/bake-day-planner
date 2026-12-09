@@ -193,6 +193,9 @@ textarea.method { min-height: 150px; }
 .irow { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 40px; gap: 6px; align-items: center; }
 .irow input.v { font-family: var(--mono); text-align: right; }
 .irow .x { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+.tag.lock { background: var(--ink); color: var(--bg); border-color: transparent; }
+.tag.mine { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
+.rcard-head .actions { flex-wrap: nowrap; }
 .cattabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
 .cattabs button { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 600; cursor: pointer; }
 .cattabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -300,11 +303,10 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     </section>
     <section class="block share" id="share-block">
       <h2>Move or share recipes</h2>
-      <p class="hint">Recipes are saved in this browser. To use them on another phone or computer, or to send them to a client, export them here and import the file there.</p>
+      <p class="hint">Bakery recipes are always up to date on every device. Recipes you create or duplicate are saved in this browser; to use them on another phone or computer, or to share them, export them here and import the file there.</p>
       <div class="actions">
-        <button class="btn" type="button" id="export-recipes">Export recipes</button>
+        <button class="btn" type="button" id="export-recipes">Export my recipes</button>
         <button class="btn" type="button" id="import-recipes">Import recipes</button>
-        <button class="btn danger" type="button" id="reset-recipes">Reset to bakery recipes</button>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
     </section>
@@ -395,8 +397,9 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   let view = location.hash === "#recipes" ? "recipes" : "plan";
   const canEdit = true;
   let bakery = clone(DEFAULTS); // recipes shipped with the site (recipes.json), used until this browser has its own
-  let customized = false;       // true once recipes were edited or imported in this browser
-  let resetArmed = false;
+  let mine = [];                // recipes created or duplicated on this device (the bakery's own are locked)
+  const isBakery = (r) => bakery.recipes.some((b) => b.id === r.id);
+  function rebuild() { data = { version: 1, sample: false, recipes: clone(bakery.recipes).concat(clone(mine)) }; }
   let editing = null; // { id, isNew, draft }
   let deleteArmed = false;
 
@@ -548,20 +551,17 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   }
   function renderRecipes() {
     const notice = [];
-    if (customized) notice.push(`<p class="hint">You've changed these recipes in this browser. Changes save automatically when you tap Done.</p>`);
+    notice.push(`<p class="hint">Bakery recipes are locked. Tap <b>Duplicate</b> to make your own version you can change, or <b>+ Add recipe</b> to start a new one. You can edit and delete the recipes you make.</p>`);
     notice.push(PCT_NOTE);
     $("recipe-notice").innerHTML = notice.join("");
     $("recipe-actions").hidden = !!editing;
     $("share-block").hidden = !!editing;
-    const rb = $("reset-recipes");
-    rb.hidden = !customized;
-    rb.classList.toggle("armed", resetArmed);
-    rb.textContent = resetArmed ? "Tap again to reset" : "Reset to bakery recipes";
     const cards = data.recipes.filter((r) => catOf(r.category) === recipeCat || (editing && editing.id === r.id)).map((r) => {
       if (editing && editing.id === r.id) return `<div class="rcard">${editorHTML()}</div>`;
+      const locked = isBakery(r);
       return `<div class="rcard">
-        <div class="rcard-head"><div><h3>${esc(r.name)}</h3><small>${esc(recipeMeta(r))}</small></div>
-        ${canEdit && !editing ? `<button class="btn" type="button" data-edit="${esc(r.id)}">Edit</button>` : ""}</div>
+        <div class="rcard-head"><div><h3>${esc(r.name)}${locked ? ' <span class="tag lock">Bakery recipe</span>' : ' <span class="tag mine">My recipe</span>'}</h3><small>${esc(recipeMeta(r))}</small></div>
+        ${!editing ? `<div class="actions">${locked ? "" : `<button class="btn" type="button" data-edit="${esc(r.id)}">Edit</button>`}<button class="btn" type="button" data-dup="${esc(r.id)}">Duplicate</button></div>` : ""}</div>
         ${textTabs(r)}
         ${formulaTable(r)}</div>`;
     });
@@ -571,12 +571,18 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   }
 
   // ---------- recipe editor ----------
-  function startEdit(id) {
+  function duplicate(id) {
+    const r = data.recipes.find((x) => x.id === id); if (!r) return;
+    const copy = clone(r); copy.id = "r" + Date.now().toString(36); copy.name = r.name + " – my version";
+    startEdit(null, copy);
+  }
+  function startEdit(id, preset) {
     const r = id ? data.recipes.find((x) => x.id === id) : null;
-    const draft = r ? clone(r) : { id: "r" + Date.now().toString(36), name: "", notes: "", ingredients: [
+    if (r && isBakery(r)) return duplicate(r.id);   // bakery recipes are locked: edit a copy instead
+    const draft = preset ? clone(preset) : r ? clone(r) : { id: "r" + Date.now().toString(36), name: "", notes: "", ingredients: [
       { name: "Flour A", pct: 100, type: "flour" }, { name: "Water", pct: 70, type: "liquid" }, { name: "Liquid Starter", pct: 20, type: "other" }, { name: "Salt", pct: 2.2, type: "other" }] };
     delete draft.loafWeight;
-    draft.category = catOf(r ? r.category : recipeCat);
+    draft.category = catOf(preset ? preset.category : r ? r.category : recipeCat);
     draft.mode = "pct";
     draft.entryUnit = unit === "lb" ? "lb" : "g";
     editing = { id: draft.id, isNew: !r, draft };
@@ -698,11 +704,8 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     renderAll();
     toast("Recipe saved in this browser.");
   }
-  function persistRecipes() { customized = true; resetArmed = false; store("bdp.recipes", data); store("bdp.bakeryHash", bakeryHash()); }
-  // Fingerprint of the bakery recipes, so an updated bakery file can replace this browser's copy.
-  function bakeryHash() { const s = JSON.stringify(bakery.recipes); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
-  // Recipes created on this device get ids like "r" + timestamp; bakery recipes have name-based ids.
-  const isOwnRecipe = (r) => /^r(?=[0-9a-z]*\d)[0-9a-z]{8,}$/.test(r.id) && !bakery.recipes.some((b) => b.id === r.id);
+  // Only this device's own recipes are saved; bakery recipes always come from the bakery file.
+  function persistRecipes() { mine = data.recipes.filter((r) => !isBakery(r)); store("bdp.myRecipes", { version: 1, recipes: mine }); }
 
   // ---------- render all ----------
   function renderAll() {
@@ -795,6 +798,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.cat) { recipeCat = catOf(t.dataset.cat); store("bdp.recipeCat", recipeCat); return renderRecipes(); }
     if (t.dataset.rtab) { cardTab[t.dataset.rid] = t.dataset.rtab; return renderRecipes(); }
+    if (t.dataset.dup) return duplicate(t.dataset.dup);
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (!editing) return;
     const d = editing.draft;
@@ -817,6 +821,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     if (t.id === "ed-done") return finishEdit();
     if (t.id === "ed-cancel") { editing = null; return renderRecipes(); }
     if (t.id === "ed-delete") {
+      if (isBakery({ id: editing.id })) return;   // bakery recipes cannot be deleted
       if (!deleteArmed) { deleteArmed = true; return renderRecipes(); }
       data.recipes = data.recipes.filter((r) => r.id !== editing.id);
       lines = lines.filter((l) => l.recipeId !== editing.id); saveLines();
@@ -828,14 +833,15 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   });
   $("add-recipe").addEventListener("click", () => startEdit(null));
   $("export-recipes").addEventListener("click", () => {
-    const out = clone(data); out.sample = false;
+    if (!mine.length) { toast("You have no recipes of your own to export yet. Duplicate or add one first."); return; }
+    const out = { version: 1, sample: false, recipes: clone(mine) };
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "recipes.json";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast("Saved recipes.json to your downloads.");
+    toast(`Saved ${mine.length} recipe${mine.length === 1 ? "" : "s"} to recipes.json in your downloads.`);
   });
   $("import-recipes").addEventListener("click", () => $("import-file").click());
   $("import-file").addEventListener("change", async (e) => {
@@ -845,15 +851,12 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     try {
       const d = JSON.parse(await file.text());
       if (!valid(d)) throw new Error("bad");
-      data = normalize(d); persistRecipes(); renderAll();
-      toast(`Imported ${data.recipes.length} recipe${data.recipes.length === 1 ? "" : "s"}.`);
+      // imported recipes become this device's own; a bakery recipe in the file is ignored (it is already here)
+      const imp = normalize(d).recipes.filter((r) => !isBakery(r));
+      mine = mine.filter((m) => !imp.some((i) => i.id === m.id)).concat(imp);
+      store("bdp.myRecipes", { version: 1, recipes: mine }); rebuild(); renderAll();
+      toast(imp.length ? `Imported ${imp.length} recipe${imp.length === 1 ? "" : "s"}.` : "Nothing new to import: those are bakery recipes, already here.");
     } catch (err) { toast("That file isn't a recipes export. Choose a recipes.json file exported from this app."); }
-  });
-  $("reset-recipes").addEventListener("click", () => {
-    if (!resetArmed) { resetArmed = true; return renderRecipes(); }
-    resetArmed = false; customized = false;
-    try { localStorage.removeItem("bdp.recipes"); localStorage.removeItem("bdp.bakeryHash"); } catch (e) {}
-    data = clone(bakery); renderAll(); toast("Recipes reset to the bakery's versions.");
   });
 
   // ---------- data loading ----------
@@ -871,7 +874,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     return { version: 1, sample: !!d.sample, recipes: d.recipes.map((r) => ({ id: r.id, name: r.name, category: catOf(r.category), notes: String(r.notes || ""), method: String(r.method || ""),
       ingredients: r.ingredients.map((i) => ({ name: renameIngredient(String(i.name || "")), pct: num(i.pct), type: ["flour", "liquid", "other"].includes(i.type) ? i.type : "other" })) })) };
   }
-  // The site's recipes.json holds the bakery's recipes; this browser's own edits win over it.
+  // The site's recipes.json holds the bakery's recipes (locked); this device's own recipes are added after them.
   async function loadBakeryRecipes() {
     if (!/^https?:$/.test(location.protocol)) return; // opened as a file: use the built-in recipes
     try {
@@ -880,21 +883,23 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       const d = await res.json();
       if (!valid(d)) return;
       bakery = normalize(d);
-      if (!customized) { data = clone(bakery); if (!editing) renderAll(); return; }
-      // This browser has its own copy. If the bakery recipes changed since then, take the bakery's
-      // versions and keep only the recipes that were created on this device.
-      if (load("bdp.bakeryHash", null) === bakeryHash() || editing) return;
-      const mine = data.recipes.filter(isOwnRecipe);
-      data = clone(bakery); data.recipes = data.recipes.concat(mine);
-      if (mine.length) persistRecipes();
-      else { customized = false; try { localStorage.removeItem("bdp.recipes"); localStorage.removeItem("bdp.bakeryHash"); } catch (e) {} }
-      renderAll();
-      toast("Recipes updated to the bakery's latest versions.");
+      mine = mine.filter((r) => !isBakery(r));
+      if (editing) return;   // pick it up after the edit
+      rebuild(); renderAll();
     } catch (e) { /* offline or missing: keep what we have */ }
   }
 
-  const local = load("bdp.recipes", null);
-  if (valid(local)) { data = normalize(local); customized = true; }
+  // This device's own recipes. Older versions saved a full copy of every recipe ("bdp.recipes"):
+  // keep only the ones made on this device (ids "r" + timestamp) and drop the rest.
+  const saved = load("bdp.myRecipes", null);
+  if (valid(saved)) mine = normalize(saved).recipes;
+  else {
+    const legacy = load("bdp.recipes", null);
+    if (valid(legacy)) { mine = normalize(legacy).recipes.filter((r) => /^r(?=[0-9a-z]*\d)[0-9a-z]{8,}$/.test(r.id)); store("bdp.myRecipes", { version: 1, recipes: mine }); }
+  }
+  try { localStorage.removeItem("bdp.recipes"); localStorage.removeItem("bdp.bakeryHash"); } catch (e) {}
+  mine = mine.filter((r) => !isBakery(r));
+  rebuild();
   renderAll();
   loadBakeryRecipes();
 
