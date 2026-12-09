@@ -698,10 +698,18 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
     renderAll();
     toast("Recipe saved in this browser.");
   }
-  function persistRecipes() { customized = true; resetArmed = false; store("bdp.recipes", data); }
+  function persistRecipes() { customized = true; resetArmed = false; store("bdp.recipes", data); store("bdp.bakeryHash", bakeryHash()); }
+  // Fingerprint of the bakery recipes, so an updated bakery file can replace this browser's copy.
+  function bakeryHash() { const s = JSON.stringify(bakery.recipes); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
+  // Recipes created on this device get ids like "r" + timestamp; bakery recipes have name-based ids.
+  const isOwnRecipe = (r) => /^r(?=[0-9a-z]*\d)[0-9a-z]{8,}$/.test(r.id) && !bakery.recipes.some((b) => b.id === r.id);
 
   // ---------- render all ----------
   function renderAll() {
+    // a production line whose recipe was removed switches to the first recipe (weight and loaves kept)
+    let moved = false;
+    lines.forEach((l) => { if (!recipeOf(l) && data.recipes.length) { l.recipeId = data.recipes[0].id; moved = true; } });
+    if (moved) saveLines();
     $("view-plan").hidden = view !== "plan";
     $("view-recipes").hidden = view !== "recipes";
     $("tab-plan").setAttribute("aria-selected", view === "plan");
@@ -844,7 +852,7 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
   $("reset-recipes").addEventListener("click", () => {
     if (!resetArmed) { resetArmed = true; return renderRecipes(); }
     resetArmed = false; customized = false;
-    try { localStorage.removeItem("bdp.recipes"); } catch (e) {}
+    try { localStorage.removeItem("bdp.recipes"); localStorage.removeItem("bdp.bakeryHash"); } catch (e) {}
     data = clone(bakery); renderAll(); toast("Recipes reset to the bakery's versions.");
   });
 
@@ -872,7 +880,16 @@ textarea.copybox { width: 100%; min-height: 160px; font-family: var(--mono); fon
       const d = await res.json();
       if (!valid(d)) return;
       bakery = normalize(d);
-      if (!customized) { data = clone(bakery); if (!editing) renderAll(); }
+      if (!customized) { data = clone(bakery); if (!editing) renderAll(); return; }
+      // This browser has its own copy. If the bakery recipes changed since then, take the bakery's
+      // versions and keep only the recipes that were created on this device.
+      if (load("bdp.bakeryHash", null) === bakeryHash() || editing) return;
+      const mine = data.recipes.filter(isOwnRecipe);
+      data = clone(bakery); data.recipes = data.recipes.concat(mine);
+      if (mine.length) persistRecipes();
+      else { customized = false; try { localStorage.removeItem("bdp.recipes"); localStorage.removeItem("bdp.bakeryHash"); } catch (e) {} }
+      renderAll();
+      toast("Recipes updated to the bakery's latest versions.");
     } catch (e) { /* offline or missing: keep what we have */ }
   }
 
